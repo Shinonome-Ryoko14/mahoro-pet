@@ -1,0 +1,50 @@
+{
+  "name": "mahoro-pet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A local-first AI Live2D desktop companion.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.18.3",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  },
+  "scripts": {
+    "dev": "pnpm --filter @mahoro/web dev",
+    "dev:desktop": "pnpm --parallel --stream --filter @mahoro/web --filter @mahoro/desktop dev",
+    "dev:ai": "uv run --project services/ai python -m mahoro_ai",
+    "build": "pnpm -r --if-present build",
+    "build:web": "pnpm --filter @mahoro/web build",
+    "build:desktop": "pnpm --filter @mahoro/desktop build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r --if-present test",
+    "test:ai": "uv run --project services/ai pytest",
+    "lint:ai": "uv run --project services/ai ruff check services/ai/src services/ai/tests",
+    "typecheck:ai": "uv run --project services/ai mypy services/ai/src",
+    "validate:packs": "pnpm exec tsx packages/model-tools/src/cli.ts validate characters",
+    "import:models": "tsx scripts/import-models.ts",
+    "screenshot": "tsx scripts/screenshot.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@mahoro/model-tools": "workspace:*",
+    "@types/node": "^22.10.0",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.4.2",
+    "playwright": "^1.49.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+assets
+characters
+docs/plan
+pnpm-lock.yaml
+*.moc3
+*.model3.json

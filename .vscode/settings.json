@@ -1,0 +1,15 @@
+{
+  "files.eol": "\n",
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "python.defaultInterpreterPath": "services/ai/.venv/bin/python",
+  "python.analysis.extraPaths": ["services/ai/src"],
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/assets/raw": true,
+    "**/characters": true
+  }
+}

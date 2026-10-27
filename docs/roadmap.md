@@ -1,0 +1,67 @@
+# Roadmap
+
+Status as of **2026-10-28**. The project started from the outline in `docs/plan/项目大纲.md`.
+
+## v0.1 — foundation (current)
+
+- [x] pnpm monorepo, strict TS, ESLint/Prettier/Vitest, Python uv/ruff/mypy/pytest
+- [x] protocol package: pack/character/capabilities schemas, chat control frames, SSE, desktop IPC
+- [x] model-tools: MOC3 parser, pack/capability generator, validator CLI
+- [x] Cubism 5 runtime wrapper (official framework + core), texture/physics/pose/expression/motion
+- [x] pack-driven parameter mapping, hit boxes, idle looping, expression switching
+- [x] behavior FSM: idle/follow/react/drag/talk/sleep, priorities, cooldowns, wake/sleep
+- [x] React web preview: three skins, bubble, chat, settings, warnings, FPS/state badges
+- [x] Electron shell: transparent window, tray, global shortcuts, click-through, position memory,
+      single instance, `mahoro://` asset protocol
+- [x] FastAPI AI service: DeepSeek/OpenAI/Ollama/mock providers, SSE, persona prompt, memory,
+      SQLite FTS5 + hash-vector RAG, knowledge ingestion
+- [x] local persona knowledge (original sample dialogue/world notes)
+- [x] docs + CI + Playwright smoke screenshots
+
+## v0.2 — polish the interaction
+
+- [ ] Verify mouth sync with real TTS amplitude/viseme
+- [ ] Tune look strength and idle sway against all three models
+- [ ] Expression intensity blending instead of fade-only
+- [ ] Drag the Electron window with the character (pointer capture + `window.dragBy`)
+- [ ] Pet-only mode vs chat mode layouts in the desktop shell
+- [ ] Multi-monitor/DPI test matrix
+- [ ] Persist window scale and skin per character
+- [ ] Better sleep animation and wake sequence
+
+## v0.3 — voice
+
+- [ ] Edge-TTS fallback with sentence streaming and interrupt
+- [ ] Lip sync from audio amplitude (`ParamMouthOpenY`)
+- [ ] STT (faster-whisper / sherpa-onnx) + VAD + push-to-talk
+- [ ] GPT-SoVITS character voice (personal use only)
+- [ ] Barge-in: stop TTS/lip sync immediately
+
+## v0.4 — RAG quality
+
+- [ ] Real multilingual embeddings (`bge-m3` or OpenAI) behind the existing interface
+- [ ] Reranker + query rewrite using the last 3 turns
+- [ ] 30–50 question evaluation set + regression report
+- [ ] Memory editing UI, profile (name/preferences) and relationship state
+- [ ] Knowledge import UI (drag in `.md`/`.json`)
+
+## v0.5 — platform
+
+- [ ] Windows NSIS build + auto-start
+- [ ] Linux AppImage/deb (X11 verified, Wayland degradation documented)
+- [ ] macOS dmg (if hardware available)
+- [ ] Tauri 2 spike: transparency, WebGL, global cursor, tray
+- [ ] CI matrix for three OS builds
+
+## Later
+
+- [ ] Tool calls (time/weather/reminders) behind an allowlist + confirmation
+- [ ] Multi-character scenes
+- [ ] Character/skin store format and import wizard
+- [ ] Prompt-injection regression suite
+- [ ] Opt-in telemetry/metrics dashboard (off by default)
+
+## Explicit non-goals for v1
+
+3D/VRM, Cubism 2.1 legacy renderer, cloud accounts/social, model training platform, perfect
+Wayland parity.

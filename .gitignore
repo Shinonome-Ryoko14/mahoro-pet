@@ -1,0 +1,53 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist-electron/
+out/
+release/
+coverage/
+*.tsbuildinfo
+webdist/
+
+# local environment
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# local assets: models are never committed
+assets/raw/
+characters/*/
+!characters/README.md
+characters/example/
+characters.example/*/skins/*/runtime/
+
+# local data / secrets / generated media
+data/
+runtime/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.wav
+*.mp3
+*.ogg
+
+# editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# playwright
+test-results/
+playwright-report/

@@ -1,0 +1,30 @@
+{
+  "appId": "dev.mahoro.pet",
+  "productName": "Mahoro Pet",
+  "directories": {
+    "output": "release"
+  },
+  "files": ["dist/**/*", "webdist/**/*", "!webdist/characters/**/*", "assets/**/*", "package.json"],
+  "extraResources": [
+    {
+      "from": "../../characters",
+      "to": "characters"
+    }
+  ],
+  "win": {
+    "target": ["nsis"],
+    "icon": "assets/icon.png",
+    "artifactName": "MahoroPet-${version}-${arch}.${ext}"
+  },
+  "linux": {
+    "target": ["AppImage", "deb"],
+    "category": "Utility",
+    "icon": "assets/icon.png",
+    "artifactName": "MahoroPet-${version}-${arch}.${ext}"
+  },
+  "mac": {
+    "target": ["dmg"],
+    "category": "public.app-category.entertainment",
+    "icon": "assets/icon.png"
+  }
+}

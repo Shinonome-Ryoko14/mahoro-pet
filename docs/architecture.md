@@ -82,6 +82,8 @@ The renderer never hard-codes model names, motion groups or parameter IDs.
 - Electron runs with `contextIsolation: true`, `nodeIntegration: false`; the renderer only sees the
   typed preload bridge.
 - IPC commands are validated with zod in the main process.
-- The AI service binds `127.0.0.1` by default; API keys live in the environment, not the database.
+- The AI service binds `127.0.0.1` by default and only accepts CORS requests from the local
+  preview origins (`localhost:5173/4173`, `file://`, `mahoro://app`). API keys live in the
+  environment, not the database.
 - Retrieved content is treated as untrusted data and cannot override the character card.
 - File access through `mahoro://` is path-checked against `webdist/`.

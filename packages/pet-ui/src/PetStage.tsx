@@ -156,10 +156,12 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
     }
   };
 
+  const effectiveScale = scale * pack.scale;
+
   return (
     <div
       className="pet-stage"
-      style={{ '--pet-scale': scale } as CSSProperties}
+      style={{ '--pet-scale': effectiveScale } as CSSProperties}
       data-ready={!loading ? 'true' : 'false'}
     >
       <canvas

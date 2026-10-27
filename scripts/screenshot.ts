@@ -1,0 +1,93 @@
+/**
+ * Headless visual smoke test: loads the web preview, waits for the Live2D canvas, and captures
+ * screenshots of idle, pointer-follow and a skin switch.
+ *
+ * Usage: pnpm screenshot [url] [outDir]
+ * Requires: pnpm exec playwright install chromium
+ */
+import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const url = process.argv[2] ?? 'http://127.0.0.1:5173/';
+const outDir = resolve(process.argv[3] ?? 'test-results/screenshots');
+
+async function main(): Promise<void> {
+  await mkdir(outDir, { recursive: true });
+  const browser = await chromium.launch({
+    args: [
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--disable-gpu-sandbox',
+      '--no-sandbox',
+    ],
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+    deviceScaleFactor: 1,
+  });
+
+  const logs: string[] = [];
+  page.on('console', (message) => {
+    const line = `[${message.type()}] ${message.text()}`;
+    logs.push(line);
+    if (message.type() === 'error' || message.type() === 'warning') console.info(line);
+  });
+  page.on('pageerror', (error) => {
+    logs.push(`[pageerror] ${error.message}`);
+    console.error('[pageerror]', error.message);
+  });
+
+  console.info(`opening ${url}`);
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.pet-canvas', { timeout: 20_000 });
+  await page.waitForFunction(() => !document.querySelector('.pet-loading'), null, {
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(2500);
+
+  const canvas = page.locator('.pet-canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('canvas has no bounding box');
+
+  await page.screenshot({ path: resolve(outDir, '01-idle.png') });
+
+  // Move the pointer towards the upper-right of the canvas to trigger eye/head follow.
+  await page.mouse.move(box.x + box.width * 0.82, box.y + box.height * 0.22, { steps: 20 });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: resolve(outDir, '02-follow.png') });
+
+  // Tap the head, then wait for the reaction motion.
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.16);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: resolve(outDir, '03-tap-head.png') });
+
+  // Switch to the winter uniform skin and wait for the new model.
+  const skinButton = page.locator('.skin-picker button', { hasText: 'Winter Uniform' });
+  if (await skinButton.count()) {
+    await skinButton.click();
+    await page.waitForSelector('.pet-loading', { timeout: 15_000 }).catch(() => undefined);
+    await page.waitForFunction(() => !document.querySelector('.pet-loading'), null, {
+      timeout: 60_000,
+    });
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: resolve(outDir, '04-winter.png') });
+  }
+
+  const state = await page.evaluate(() => ({
+    ai: document.querySelector('.ai-status')?.textContent,
+    state: document.querySelector('.state-badge')?.textContent,
+    fps: document.querySelector('.fps-badge')?.textContent,
+    warnings: document.querySelectorAll('.warning-list li').length,
+  }));
+  console.info('status:', JSON.stringify(state));
+  console.info(`screenshots written to ${outDir}`);
+  console.info(`console lines: ${logs.length}`);
+
+  await browser.close();
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

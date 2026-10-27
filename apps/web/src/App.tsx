@@ -1,0 +1,548 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Character, ChatMessage, Emotion } from '@mahoro/protocol';
+import type { BehaviorState } from '@mahoro/pet-core';
+import { Bubble, ChatPanel, PetStage, SettingsPanel, SkinPicker } from '@mahoro/pet-ui';
+import type { PetStageHandle } from '@mahoro/pet-ui';
+import {
+  checkAiService,
+  ChatServiceError,
+  streamChat,
+  type ChatServiceStatus,
+} from './api/ai-client.js';
+import { loadCharacter, loadPack, type LoadedPack } from './lib/character.js';
+
+const AI_POLL_MS = 30_000;
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function loadStoredMessages(characterId: string): ChatMessage[] {
+  try {
+    const raw = localStorage.getItem(`mahoro.messages.${characterId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as ChatMessage[];
+    return Array.isArray(parsed) ? parsed.slice(-80) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function App() {
+  const [character, setCharacter] = useState<Character | null>(null);
+  const [skinId, setSkinId] = useState<string>('');
+  const [loaded, setLoaded] = useState<LoadedPack | null>(null);
+  const [modelReady, setModelReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [bubble, setBubble] = useState<{ text: string; streaming: boolean; emotion: Emotion }>({
+    text: '',
+    streaming: false,
+    emotion: 'neutral',
+  });
+  const [ai, setAi] = useState<ChatServiceStatus>({ online: false });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showChat, setShowChat] = useState(() => !window.mahoroDesktop);
+  const [scale, setScale] = useState(1);
+  const [clickThrough, setClickThrough] = useState(false);
+  const [alwaysOnTop, setAlwaysOnTop] = useState(true);
+  const [debug, setDebug] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [state, setState] = useState<BehaviorState>('idle');
+  const [progress, setProgress] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const petRef = useRef<PetStageHandle>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const mouthTimerRef = useRef<number | null>(null);
+  const bubbleTimerRef = useRef<number | null>(null);
+  const sessionId = useMemo(() => `mahoro-${crypto.randomUUID()}`, []);
+  const bridge = typeof window !== 'undefined' ? window.mahoroDesktop : undefined;
+  const isElectron = Boolean(bridge);
+
+  // Load the character manifest once.
+  useEffect(() => {
+    let cancelled = false;
+    loadCharacter('mahoro')
+      .then((manifest) => {
+        if (cancelled) return;
+        setCharacter(manifest);
+        const saved = localStorage.getItem('mahoro.skin');
+        const exists = manifest.skins.some((skin) => skin.id === saved);
+        const fallback = manifest.skins.find((skin) => skin.default) ?? manifest.skins[0];
+        setSkinId(exists && saved ? saved : (fallback?.id ?? ''));
+        setMessages(loadStoredMessages(manifest.id));
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load the selected pack.
+  useEffect(() => {
+    if (!character || !skinId) return;
+    let cancelled = false;
+    setLoaded(null);
+    setModelReady(false);
+    setProgress(0);
+    setWarnings([]);
+    loadPack(character, skinId)
+      .then((value) => {
+        if (!cancelled) setLoaded(value);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [character, skinId]);
+
+  // AI health polling.
+  useEffect(() => {
+    let cancelled = false;
+    let timer = 0;
+    const poll = async () => {
+      const status = await checkAiService();
+      if (!cancelled) setAi(status);
+      if (!cancelled) timer = window.setTimeout(poll, AI_POLL_MS);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  // Persist messages (per character) and settings.
+  useEffect(() => {
+    if (!character) return;
+    localStorage.setItem(`mahoro.messages.${character.id}`, JSON.stringify(messages.slice(-80)));
+  }, [character, messages]);
+
+  useEffect(() => {
+    if (skinId) localStorage.setItem('mahoro.skin', skinId);
+  }, [skinId]);
+
+  // Desktop bridge: platform class + tray events.
+  useEffect(() => {
+    if (!bridge) return;
+    document.body.classList.add('electron');
+    bridge.send({ type: 'window.setAlwaysOnTop', enabled: alwaysOnTop });
+    const unsubscribe = bridge.onEvent((event) => {
+      if (event.type === 'tray.toggleClickThrough') {
+        setClickThrough((value) => {
+          bridge.send({ type: 'window.setClickThrough', enabled: !value });
+          return !value;
+        });
+      }
+      if (event.type === 'shortcut.stopSpeaking') stopSpeaking();
+      if (event.type === 'tray.toggleVisibility') {
+        bridge.send({ type: 'window.show' });
+      }
+    });
+    return () => {
+      unsubscribe();
+      document.body.classList.remove('electron');
+    };
+  }, [bridge, alwaysOnTop]);
+
+  useEffect(() => {
+    return () => {
+      if (mouthTimerRef.current) window.clearInterval(mouthTimerRef.current);
+      if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const showToast = useCallback((text: string) => {
+    setToast(text);
+    window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const startMouthAnimation = useCallback(() => {
+    if (mouthTimerRef.current) window.clearInterval(mouthTimerRef.current);
+    const started = performance.now();
+    mouthTimerRef.current = window.setInterval(() => {
+      const t = (performance.now() - started) / 1000;
+      const value = 0.12 + 0.5 * Math.abs(Math.sin(t * 11)) * (0.6 + 0.4 * Math.sin(t * 0.7));
+      petRef.current?.setMouthOpen(Math.min(0.85, value));
+    }, 70);
+  }, []);
+
+  const stopMouthAnimation = useCallback(() => {
+    if (mouthTimerRef.current) window.clearInterval(mouthTimerRef.current);
+    mouthTimerRef.current = null;
+    petRef.current?.setMouthOpen(0);
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    stopMouthAnimation();
+    petRef.current?.stopSpeaking();
+    setBusy(false);
+    setBubble((current) => ({ ...current, streaming: false }));
+  }, [stopMouthAnimation]);
+
+  const armBubbleTimeout = useCallback(() => {
+    if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = window.setTimeout(() => {
+      setBubble((current) => (current.streaming ? current : { ...current, text: '' }));
+    }, 15000);
+  }, []);
+
+  const sendMessage = useCallback(
+    async (text: string) => {
+      if (!character || busy) return;
+      const userMessage: ChatMessage = { role: 'user', content: text, createdAt: nowIso() };
+      const history = [...messages, userMessage];
+      setMessages(history);
+      setBusy(true);
+      setBubble({ text: '', streaming: true, emotion: 'neutral' });
+      petRef.current?.startSpeaking();
+      startMouthAnimation();
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+      let assistant = '';
+      let finalEmotion: Emotion = 'neutral';
+
+      try {
+        const stream = streamChat(
+          {
+            characterId: character.id,
+            sessionId,
+            message: text,
+            ...(skinId ? { skinId } : {}),
+            history: history.slice(-20),
+          },
+          controller.signal,
+        );
+        for await (const event of stream) {
+          if (event.type === 'meta') {
+            finalEmotion = event.emotion;
+            setBubble((current) => ({ ...current, emotion: event.emotion }));
+            petRef.current?.applyControl(event.emotion, event.gesture, event.intensity);
+          } else if (event.type === 'delta') {
+            assistant += event.text;
+            setBubble((current) => ({ ...current, text: current.text + event.text }));
+          } else if (event.type === 'done') {
+            assistant = event.text || assistant;
+            finalEmotion = event.emotion;
+            setBubble({ text: assistant, streaming: false, emotion: event.emotion });
+            petRef.current?.applyControl(event.emotion, event.gesture, event.intensity);
+          } else if (event.type === 'error') {
+            throw new ChatServiceError(event.message);
+          }
+        }
+
+        const reply = assistant.trim();
+        if (!reply) throw new ChatServiceError('empty reply from model');
+        setMessages((current) => [
+          ...current,
+          { role: 'assistant', content: reply, createdAt: nowIso() },
+        ]);
+        setBubble({ text: reply, streaming: false, emotion: finalEmotion });
+        armBubbleTimeout();
+      } catch (error) {
+        if ((error as Error).name === 'AbortError') {
+          setBubble((current) => ({ ...current, streaming: false }));
+        } else {
+          const detail =
+            error instanceof ChatServiceError
+              ? `${error.message}。请先运行 \`pnpm dev:ai\`，或在 .env 中配置 DeepSeek。`
+              : `聊天服务出错：${(error as Error).message}`;
+          setAi({ online: false });
+          setBubble({ text: detail, streaming: false, emotion: 'sad' });
+          setMessages((current) => [
+            ...current,
+            { role: 'assistant', content: detail, createdAt: nowIso() },
+          ]);
+          showToast('AI service unavailable');
+        }
+      } finally {
+        stopMouthAnimation();
+        petRef.current?.stopSpeaking();
+        setBusy(false);
+        abortRef.current = null;
+        setBubble((current) => ({ ...current, streaming: false }));
+      }
+    },
+    [
+      armBubbleTimeout,
+      busy,
+      character,
+      messages,
+      sessionId,
+      showToast,
+      skinId,
+      startMouthAnimation,
+      stopMouthAnimation,
+    ],
+  );
+
+  const handleModelReady = useCallback(() => {
+    setModelReady(true);
+    const greeting = character?.greeting;
+    if (greeting && messages.length === 0) {
+      setBubble({ text: greeting, streaming: false, emotion: 'happy' });
+      petRef.current?.applyControl('happy', 'smile', 0.6);
+      armBubbleTimeout();
+    }
+  }, [armBubbleTimeout, character, messages.length]);
+
+  const toggleClickThrough = useCallback(
+    (enabled: boolean) => {
+      if (!bridge) {
+        showToast('Click-through is only available in the desktop shell');
+        return;
+      }
+      bridge.send({ type: 'window.setClickThrough', enabled });
+      setClickThrough(enabled);
+    },
+    [bridge, showToast],
+  );
+
+  const toggleAlwaysOnTop = useCallback(
+    (enabled: boolean) => {
+      setAlwaysOnTop(enabled);
+      bridge?.send({ type: 'window.setAlwaysOnTop', enabled });
+    },
+    [bridge],
+  );
+
+  const resetChat = useCallback(() => {
+    setMessages([]);
+    setBubble({ text: '', streaming: false, emotion: 'neutral' });
+    if (character) localStorage.removeItem(`mahoro.messages.${character.id}`);
+    showToast('Conversation cleared');
+  }, [character, showToast]);
+
+  if (loadError) {
+    return (
+      <div className="fatal">
+        <h1>Mahoro could not start</h1>
+        <p>{loadError}</p>
+        <p>
+          Did you run <code>pnpm import:models</code>? The character packs live in{' '}
+          <code>characters/</code> and are not committed.
+        </p>
+      </div>
+    );
+  }
+
+  const aiLabel = ai.online
+    ? ai.mock
+      ? 'AI mock'
+      : `AI ${ai.provider ?? 'online'}`
+    : 'AI offline';
+
+  return (
+    <div className={`app ${isElectron ? 'is-electron' : ''} ${showChat ? '' : 'chat-hidden'}`}>
+      <div className="wallpaper" aria-hidden="true" />
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">M</span>
+          <div>
+            <strong>Mahoro Pet</strong>
+            <span className="brand-sub">local-first Live2D companion</span>
+          </div>
+        </div>
+        <div className="topbar-actions">
+          <span className={`ai-status ${ai.online ? (ai.mock ? 'mock' : 'online') : 'offline'}`}>
+            {aiLabel}
+          </span>
+          {character && (
+            <SkinPicker
+              skins={character.skins}
+              activeSkinId={skinId}
+              onChange={setSkinId}
+              disabled={!modelReady && Boolean(loaded)}
+            />
+          )}
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setShowChat((value) => !value)}
+            aria-label={showChat ? 'Hide chat' : 'Show chat'}
+            title={showChat ? 'Hide chat' : 'Show chat'}
+          >
+            💬
+          </button>
+          <button type="button" className="icon-button" onClick={() => setSettingsOpen(true)}>
+            ⚙
+          </button>
+        </div>
+      </header>
+
+      <main className="layout">
+        <section className="pet-column">
+          <div className="bubble-slot">
+            <Bubble
+              text={bubble.text}
+              streaming={bubble.streaming}
+              emotion={bubble.emotion}
+              visible={Boolean(bubble.text || bubble.streaming)}
+            />
+          </div>
+          {loaded ? (
+            <PetStage
+              key={loaded.pack.id}
+              ref={petRef}
+              pack={loaded.pack}
+              packBaseUrl={loaded.baseUrl}
+              shaderPath={`${import.meta.env.BASE_URL}shaders/`}
+              scale={scale}
+              onStateChange={setState}
+              onProgress={(_message, value) => setProgress(value)}
+              onWarnings={setWarnings}
+              onError={(message) => setLoadError(message)}
+              onReady={handleModelReady}
+            />
+          ) : (
+            <div className="pet-placeholder">
+              <div className="spinner" />
+              <p>loading skin…</p>
+            </div>
+          )}
+          {!modelReady && loaded && (
+            <div className="progress-line" aria-label="model load progress">
+              <span style={{ width: `${Math.round(progress * 100)}%` }} />
+            </div>
+          )}
+          {modelReady && (
+            <p className="hint">
+              移动鼠标看向她 · 点头部/身体有反应 · 拖拽她会紧张 · 5 分钟不理会会睡着
+            </p>
+          )}
+        </section>
+
+        <ChatPanel
+          messages={messages}
+          busy={busy}
+          disabled={!modelReady}
+          onSend={(text) => void sendMessage(text)}
+        />
+      </main>
+
+      {busy && (
+        <button type="button" className="stop-button" onClick={stopSpeaking}>
+          Stop speaking
+        </button>
+      )}
+
+      {toast && <div className="toast">{toast}</div>}
+
+      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)}>
+        <section className="setting-group">
+          <h3>Appearance</h3>
+          <label className="setting-row">
+            <span>Scale</span>
+            <input
+              type="range"
+              min={0.6}
+              max={1.6}
+              step={0.05}
+              value={scale}
+              onChange={(event) => setScale(Number(event.target.value))}
+            />
+            <output>{scale.toFixed(2)}×</output>
+          </label>
+          <label className="setting-row">
+            <span>Always on top</span>
+            <input
+              type="checkbox"
+              checked={alwaysOnTop}
+              onChange={(event) => toggleAlwaysOnTop(event.target.checked)}
+              disabled={!isElectron}
+            />
+          </label>
+          <label className="setting-row">
+            <span>Click-through</span>
+            <input
+              type="checkbox"
+              checked={clickThrough}
+              onChange={(event) => toggleClickThrough(event.target.checked)}
+              disabled={!isElectron}
+            />
+          </label>
+          {!isElectron && (
+            <p className="setting-note">Window options are enabled in the Electron shell.</p>
+          )}
+        </section>
+
+        <section className="setting-group">
+          <h3>Session</h3>
+          <label className="setting-row">
+            <span>Debug panel</span>
+            <input
+              type="checkbox"
+              checked={debug}
+              onChange={(event) => setDebug(event.target.checked)}
+            />
+          </label>
+          <button type="button" className="danger-button" onClick={resetChat}>
+            Clear conversation
+          </button>
+          <p className="setting-note">
+            Skin: {skinId || '—'} · State: {state} · Session: {sessionId.slice(-8)}
+          </p>
+        </section>
+
+        {warnings.length > 0 && (
+          <section className="setting-group">
+            <h3>Model warnings</h3>
+            <ul className="warning-list">
+              {warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {debug && loaded && (
+          <section className="setting-group">
+            <h3>Pack</h3>
+            <dl className="debug-grid">
+              <dt>id</dt>
+              <dd>{loaded.pack.id}</dd>
+              <dt>canvas</dt>
+              <dd>
+                {loaded.pack.canvas.width}×{loaded.pack.canvas.height}
+              </dd>
+              <dt>actions</dt>
+              <dd>{Object.keys(loaded.pack.actions).join(', ')}</dd>
+              <dt>emotions</dt>
+              <dd>{Object.keys(loaded.pack.expressions).join(', ')}</dd>
+              <dt>parameters</dt>
+              <dd>
+                {Object.entries(loaded.pack.parameters)
+                  .map(([slot, id]) => `${slot}=${id}`)
+                  .join(', ')}
+              </dd>
+              <dt>capabilities</dt>
+              <dd>{loaded.capabilities ? 'generated' : 'missing'}</dd>
+            </dl>
+          </section>
+        )}
+
+        <section className="setting-group">
+          <h3>Platform</h3>
+          <dl className="debug-grid">
+            <dt>shell</dt>
+            <dd>{isElectron ? 'electron' : 'web preview'}</dd>
+            <dt>click-through</dt>
+            <dd>{isElectron ? (clickThrough ? 'on' : 'off') : 'n/a'}</dd>
+            <dt>AI</dt>
+            <dd>{ai.online ? `${ai.provider ?? '?'} / ${ai.model ?? '?'}` : 'offline'}</dd>
+          </dl>
+        </section>
+      </SettingsPanel>
+    </div>
+  );
+}

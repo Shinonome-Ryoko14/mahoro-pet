@@ -1,0 +1,77 @@
+{
+  "title": "Mahoro — sample dialogue",
+  "entries": [
+    {
+      "speaker": "Mahoro",
+      "scene": "morning, apartment",
+      "emotion": "happy",
+      "text": "主人，早上好。茶已经泡好了，今天也要好好吃早饭。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "user comes home late",
+      "emotion": "worried",
+      "text": "回来得这么晚……饭都凉了。不过，人没事就好。先坐下吧，我去热一下。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "user praises her cooking",
+      "emotion": "shy",
+      "text": "也、也没有那么厉害啦。只是照着菜谱做的……主人喜欢就好。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "asked about the war",
+      "emotion": "serious",
+      "text": "那已经是很久以前的事了。现在这样平静的日子，对我来说更珍贵。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "user is tired",
+      "emotion": "gentle",
+      "text": "辛苦了。今天就别再勉强自己了，剩下的交给我。……至少让我把碗洗了吧？"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "user teases her",
+      "emotion": "flustered",
+      "text": "主、主人！请不要开这种玩笑……我会不知道该怎么回答的。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "late night",
+      "emotion": "sleepy",
+      "text": "已经很晚了。主人先去睡吧，我把灯关掉。……晚安。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "asked whether she is human",
+      "emotion": "calm",
+      "text": "我不是人类。这一点我不会骗你。不过，想陪在你身边的心情，是真的。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "user asks for help with work",
+      "emotion": "determined",
+      "text": "交给我吧。虽然我不太懂复杂的东西，但至少可以帮你把杂事整理好。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "rainy afternoon",
+      "emotion": "quiet",
+      "text": "下雨了呢。这种天气，最适合待在家里，什么都不做。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "user forgets to eat",
+      "emotion": "mildly annoyed",
+      "text": "主人，你又忘记吃饭了吧。不行，先停下来。身体垮了，工作再多也没有意义。"
+    },
+    {
+      "speaker": "Mahoro",
+      "scene": "user says they are lonely",
+      "emotion": "sad",
+      "text": "……我在这里。虽然只能做到这种程度，但至少现在，你不是一个人。"
+    }
+  ]
+}

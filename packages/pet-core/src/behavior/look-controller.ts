@@ -1,0 +1,98 @@
+import { clamp, damp } from '@mahoro/protocol';
+
+export interface LookPose {
+  eyeX: number;
+  eyeY: number;
+  headX: number;
+  headY: number;
+  headZ: number;
+  bodyX: number;
+  bodyY: number;
+  bodyZ: number;
+  breath: number;
+  mouthOpen: number;
+  mouthForm: number;
+}
+
+export interface LookControllerOptions {
+  /** Values below this magnitude are treated as centered. */
+  deadzone?: number;
+  /** Exponential smoothing rate; higher is snappier. */
+  lambda?: number;
+  /** Enable the subtle idle sway. */
+  sway?: boolean;
+}
+
+/**
+ * Turns a normalized pointer position into smoothed, normalized model parameters.
+ * It deliberately knows nothing about Cubism parameter IDs or ranges; the runtime applies
+ * `pack.parameters` and per-slot scales.
+ */
+export class LookController {
+  private pointer: { x: number; y: number } | null = null;
+  private current = { x: 0, y: 0 };
+  private elapsed = 0;
+  private sleeping = false;
+  private readonly deadzone: number;
+  private readonly lambda: number;
+  private readonly sway: boolean;
+
+  constructor(options: LookControllerOptions = {}) {
+    this.deadzone = options.deadzone ?? 0.035;
+    this.lambda = options.lambda ?? 9;
+    this.sway = options.sway ?? true;
+  }
+
+  setPointer(x: number | null, y = 0): void {
+    if (x === null) {
+      this.pointer = null;
+      return;
+    }
+    this.pointer = { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+  }
+
+  setSleeping(sleeping: boolean): void {
+    this.sleeping = sleeping;
+  }
+
+  update(dtSeconds: number): void {
+    this.elapsed += dtSeconds;
+    const target = this.pointer;
+    const targetX = target ? applyDeadzone(target.x, this.deadzone) : 0;
+    const targetY = target ? applyDeadzone(target.y, this.deadzone) : 0;
+    const lambda = this.sleeping ? 2.5 : this.lambda;
+    this.current.x = damp(this.current.x, targetX, lambda, dtSeconds);
+    this.current.y = damp(this.current.y, targetY, lambda, dtSeconds);
+  }
+
+  getPose(): LookPose {
+    const x = this.current.x;
+    const y = this.current.y;
+    const t = this.elapsed;
+    const swayZ = this.sway ? Math.sin(t * 0.45) * 0.035 : 0;
+    const swayX = this.sway ? Math.sin(t * 0.31 + 1.2) * 0.02 : 0;
+    const sleepDrop = this.sleeping ? -0.45 : 0;
+    const sleepTilt = this.sleeping ? 0.12 : 0;
+
+    return {
+      eyeX: x,
+      eyeY: y,
+      headX: x * 0.85,
+      headY: y * 0.85 + sleepDrop,
+      headZ: x * 0.18 + swayZ + sleepTilt,
+      bodyX: x * 0.45 + swayX,
+      bodyY: y * 0.25,
+      bodyZ: 0,
+      breath: 0.5 + Math.sin(t * 1.35) * 0.5,
+      mouthOpen: 0,
+      mouthForm: 0,
+    };
+  }
+}
+
+function applyDeadzone(value: number, deadzone: number): number {
+  const magnitude = Math.abs(value);
+  if (magnitude <= deadzone) return 0;
+  const sign = value < 0 ? -1 : 1;
+  return sign * ((magnitude - deadzone) / (1 - deadzone));
+}

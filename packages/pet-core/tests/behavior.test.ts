@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { BehaviorMachine, DEFAULT_BEHAVIOR_CONFIG } from '../src/behavior/machine.js';
+import { LookController } from '../src/behavior/look-controller.js';
+
+function tick(
+  machine: BehaviorMachine,
+  now: number,
+  events: Parameters<BehaviorMachine['tick']>[0]['events'] = [],
+  pointer: { x: number; y: number } | null = null,
+) {
+  return machine.tick({ dtSeconds: 1 / 60, now, pointer, events });
+}
+
+describe('BehaviorMachine', () => {
+  it('starts idle and emits an idle motion after the delay', () => {
+    const machine = new BehaviorMachine({ now: 0, random: () => 0.5 });
+    const first = tick(machine, 0);
+    expect(first.state).toBe('idle');
+    const later = tick(machine, 11_000);
+    expect(
+      later.commands.some((command) => command.type === 'motion' && command.slot === 'idle'),
+    ).toBe(true);
+  });
+
+  it('reacts to a head tap and applies the reaction cooldown', () => {
+    const machine = new BehaviorMachine({ now: 0, random: () => 0.5 });
+    const reaction = tick(machine, 1000, [{ type: 'tap', area: 'head' }]);
+    expect(reaction.state).toBe('react');
+    expect(
+      reaction.commands.some(
+        (command) =>
+          command.type === 'motion' && command.slot === 'tap_head' && command.priority === 'force',
+      ),
+    ).toBe(true);
+    expect(reaction.commands.some((command) => command.type === 'expression')).toBe(true);
+
+    const repeat = tick(machine, 1200, [{ type: 'tap', area: 'head' }]);
+    expect(repeat.commands.some((command) => command.type === 'motion')).toBe(false);
+  });
+
+  it('enters drag state and holds it through the settle window', () => {
+    const machine = new BehaviorMachine({ now: 0 });
+    const dragged = tick(machine, 500, [{ type: 'dragStart' }]);
+    expect(dragged.state).toBe('drag');
+    expect(
+      dragged.commands.some((command) => command.type === 'motion' && command.slot === 'drag'),
+    ).toBe(true);
+    const moved = tick(machine, 600, [{ type: 'dragMove' }]);
+    expect(moved.state).toBe('drag');
+    const released = tick(machine, 700, [{ type: 'dragEnd' }]);
+    expect(released.state).toBe('drag');
+    const settled = tick(machine, 1600);
+    expect(settled.state).not.toBe('drag');
+  });
+
+  it('speaks until speechEnd arrives', () => {
+    const machine = new BehaviorMachine({ now: 0 });
+    const started = tick(machine, 500, [{ type: 'speechStart' }]);
+    expect(started.state).toBe('talk');
+    expect(
+      started.commands.some((command) => command.type === 'motion' && command.slot === 'talk'),
+    ).toBe(true);
+    const stillTalking = tick(machine, 2000);
+    expect(stillTalking.state).toBe('talk');
+    const stopped = tick(machine, 2100, [{ type: 'speechEnd' }]);
+    expect(stopped.state).not.toBe('talk');
+  });
+
+  it('falls asleep after five minutes of inactivity and wakes on activity', () => {
+    const machine = new BehaviorMachine({ now: 0, random: () => 0.5 });
+    tick(machine, 1000);
+    const asleep = tick(machine, DEFAULT_BEHAVIOR_CONFIG.sleepAfterMs + 2000);
+    expect(asleep.state).toBe('sleep');
+    expect(
+      asleep.commands.some((command) => command.type === 'motion' && command.slot === 'sleep'),
+    ).toBe(true);
+
+    const awake = tick(machine, DEFAULT_BEHAVIOR_CONFIG.sleepAfterMs + 3000, [
+      { type: 'activity' },
+    ]);
+    expect(awake.state).not.toBe('sleep');
+    expect(
+      awake.commands.some((command) => command.type === 'motion' && command.slot === 'wake'),
+    ).toBe(true);
+  });
+
+  it('follows the pointer without leaving idle behavior available', () => {
+    const machine = new BehaviorMachine({ now: 0, random: () => 0.5 });
+    const output = tick(machine, 100, [], { x: 0.8, y: 0.2 });
+    expect(output.state).toBe('follow');
+    expect(output.following).toBe(true);
+  });
+});
+
+describe('LookController', () => {
+  it('applies a deadzone and smooths towards the target', () => {
+    const look = new LookController({ deadzone: 0.1, lambda: 20, sway: false });
+    look.setPointer(0.05, 0);
+    look.update(1 / 60);
+    expect(look.getPose().eyeX).toBe(0);
+
+    look.setPointer(1, 0);
+    look.update(1 / 60);
+    const first = look.getPose().eyeX;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(0.99);
+    for (let i = 0; i < 60; i += 1) look.update(1 / 60);
+    expect(look.getPose().eyeX).toBeGreaterThan(0.95);
+    expect(look.getPose().headX).toBeGreaterThan(0.7);
+  });
+
+  it('recenters when the pointer leaves', () => {
+    const look = new LookController({ lambda: 20, sway: false });
+    look.setPointer(1, 1);
+    for (let i = 0; i < 60; i += 1) look.update(1 / 60);
+    look.setPointer(null);
+    for (let i = 0; i < 120; i += 1) look.update(1 / 60);
+    expect(Math.abs(look.getPose().eyeX)).toBeLessThan(0.02);
+    expect(Math.abs(look.getPose().eyeY)).toBeLessThan(0.02);
+  });
+
+  it('droops the head while sleeping', () => {
+    const look = new LookController({ sway: false });
+    look.setSleeping(true);
+    look.update(1 / 60);
+    expect(look.getPose().headY).toBeLessThan(-0.4);
+  });
+});

@@ -1,0 +1,1365 @@
+{
+  "schemaVersion": 1,
+  "moc3Version": 5,
+  "canvas": {
+    "width": 6000,
+    "height": 9000
+  },
+  "counts": {
+    "parts": 96,
+    "deformers": 627,
+    "artMeshes": 353,
+    "parameters": 204
+  },
+  "parameters": [
+    "ParamPosition",
+    "ParamSacoche",
+    "ParamAngleX",
+    "ParamAngleY",
+    "ParamAngleZ",
+    "ParamAngleXPlus15",
+    "ParamAngleXMinus15",
+    "ParamAngleXPlus20",
+    "ParamAngleXMinus20",
+    "ParamAngleXPlus30",
+    "ParamAngleXMinus30",
+    "ParamEyeLOpen",
+    "ParamEyeLSmile",
+    "ParamEyeROpen",
+    "ParamEyeRSmile",
+    "ParameyelidL",
+    "ParameyelidR",
+    "ParamEyeBallX",
+    "ParamEyeBallY",
+    "ParamEyeLScsle",
+    "ParamEyeRScsle",
+    "ParamEyeLScsle2",
+    "ParamEyeRScsle2",
+    "ParamEyeLHighlight",
+    "ParamEyeRHighlight",
+    "ParamTear",
+    "ParamTear2",
+    "ParamTears1",
+    "ParamTears2",
+    "ParamTears3",
+    "ParamTears0",
+    "ParamguruguruLR",
+    "ParamBrowLY",
+    "ParamBrowLX",
+    "ParamBrowLAngle",
+    "ParamBrowLForm",
+    "ParamBrowRY",
+    "ParamBrowRX",
+    "ParamBrowRAngle",
+    "ParamBrowRForm",
+    "Param_angry_eyebrows",
+    "Param_cry_eyebrows",
+    "Param_cry_eyebrows02",
+    "Param_surprise_eyebrows",
+    "Param_smile_eyebrows",
+    "Paramangry",
+    "Paramcry1",
+    "Paramcry02",
+    "Paramsad1",
+    "Paramsekimenn",
+    "Paramsmile01",
+    "Paramseriously",
+    "Paramsurprised_01",
+    "Paramquestion01",
+    "Paramguruguru",
+    "ParamAozame",
+    "Parampanic",
+    "Paramwakuwaku1",
+    "Paramwakuwaku2",
+    "Paramthinking01",
+    "Paramkime",
+    "Paramsmile03",
+    "Paramsmile04",
+    "Paramdoya",
+    "Paramnomalaseri",
+    "ParamAozame2",
+    "ParamEyeshiwaON",
+    "ParamEyeHilight",
+    "ParamMekakureON",
+    "ParamCheekOFF",
+    "ParamsweatON",
+    "ParamsweatON2",
+    "ParamsweatON3",
+    "ParamEyeRShakingX",
+    "ParamEyeRShakingY",
+    "ParamEyeLShakingX2",
+    "ParamEyeLShakingX3",
+    "ParameyeLlashShakingX",
+    "ParameyeRlashShakingX",
+    "Param4",
+    "Param5",
+    "Param3",
+    "Param2",
+    "Param_tears_puru",
+    "ParamEmo1",
+    "ParamEmo2",
+    "ParamEmo3",
+    "ParamEmo4",
+    "ParamMouthForm",
+    "ParamMouthOpenY",
+    "Param6",
+    "ParamMouthside",
+    "ParamMouthupdawn",
+    "Param9",
+    "Param14",
+    "Param17",
+    "Param16",
+    "Param18",
+    "Param13",
+    "ParamMouthStrength",
+    "ParamBreath",
+    "ParamBodyPositionX",
+    "ParamBodyAngleX",
+    "ParamBodyAngleY",
+    "ParamBodyAngleZ",
+    "ParamBodyAngleY2",
+    "ParamBodyAngleupdown",
+    "ParamShoulderR",
+    "ParamShoulderL",
+    "ParamBodyAngleX_R_arm_Add",
+    "ParamBodyAngleX_L_arm_Add",
+    "ParamOuterRYoke1",
+    "ParamOuterRYoke2",
+    "ParamOuterRYoke3",
+    "ParamOuterLYoke1",
+    "ParamOuterLYoke2",
+    "ParamOuterLYoke3",
+    "paramArmL_layer3",
+    "paramArmL_layer",
+    "paramArmL_layer2",
+    "paramArmL01",
+    "paramArmL01_contraction",
+    "paramArmL02",
+    "paramArmL02_contraction",
+    "paramArmL05",
+    "paramArmL03",
+    "paramArmL04",
+    "paramArmL09",
+    "paramArmL08",
+    "paramArmL07",
+    "ParamUdeLYoke1",
+    "Param15",
+    "ParamArmLStretch",
+    "ParamArmCircumferenceL",
+    "paramArmR_layer3",
+    "paramArmR_layer",
+    "paramArmR_layer2",
+    "paramArmR01",
+    "paramArmR01_contraction",
+    "paramArmR02",
+    "paramArmR02_contraction",
+    "paramArmR05",
+    "paramArmR03",
+    "paramArmR04",
+    "paramArmR07",
+    "paramArmR08",
+    "Param8",
+    "ParamArmRStretch",
+    "ParamArmCircumferenceR",
+    "hand_l_01",
+    "hand_l_02",
+    "hand_l_03",
+    "hand_l_04",
+    "hand_l_05",
+    "hand_l_06",
+    "hand_l_08",
+    "hand_R_01",
+    "hand_R_02",
+    "hand_R_03",
+    "hand_R_04",
+    "hand_R_05",
+    "hand_R_06",
+    "hand_R_07",
+    "ParamhalfupribonX",
+    "ParamNecklace1",
+    "ParamNecklace2",
+    "ParamNecklace3",
+    "ParamNecklaceFuwa1",
+    "ParamNecklaceFuwa2",
+    "ParamHoodDrawstring1",
+    "ParamHoodDrawstring2",
+    "ParamHoodDrawstring3",
+    "ParamHoodDrawstringFuwa1",
+    "ParamHoodDrawstringFuwa2",
+    "ParamHoodDrawstringFuwa3",
+    "ParamShoulderBag1",
+    "ParamShoulderBag2",
+    "ParamShoulderBagFuwa1",
+    "ParamShoulderBagFuwa2",
+    "ParamChestX",
+    "ParamChestY",
+    "Param19",
+    "Param20",
+    "Param25",
+    "Param22",
+    "Param23",
+    "Param24",
+    "ParamHairFront",
+    "ParamHairFront2",
+    "ParamHairFront3",
+    "ParamHairFrontY",
+    "ParamHairFrontY2",
+    "ParamHairSide",
+    "ParamHairSide2",
+    "ParamHairSide3",
+    "ParamHairSideY",
+    "ParamHairSideY2",
+    "ParamHairBack",
+    "ParamHairBack2",
+    "ParamHairBack3",
+    "ParamHairBackY",
+    "ParamHairBackY2",
+    "ParamFluffy",
+    "ParamFluffy2A"
+  ],
+  "parameterBounds": {
+    "ParamPosition": {
+      "min": -1,
+      "max": 0,
+      "default": 0
+    },
+    "ParamSacoche": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamAngleX": {
+      "min": -30,
+      "max": 30,
+      "default": 0
+    },
+    "ParamAngleY": {
+      "min": -30,
+      "max": 30,
+      "default": 0
+    },
+    "ParamAngleZ": {
+      "min": -30,
+      "max": 30,
+      "default": 0
+    },
+    "ParamAngleXPlus15": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamAngleXMinus15": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamAngleXPlus20": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamAngleXMinus20": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamAngleXPlus30": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamAngleXMinus30": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamEyeLOpen": {
+      "min": 0,
+      "max": 1.5,
+      "default": 1
+    },
+    "ParamEyeLSmile": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeROpen": {
+      "min": 0,
+      "max": 1.5,
+      "default": 1
+    },
+    "ParamEyeRSmile": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParameyelidL": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParameyelidR": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeBallX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeBallY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeLScsle": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeRScsle": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeLScsle2": {
+      "min": -1,
+      "max": 1.5,
+      "default": 1
+    },
+    "ParamEyeRScsle2": {
+      "min": -1,
+      "max": 1.5,
+      "default": 1
+    },
+    "ParamEyeLHighlight": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeRHighlight": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamTear": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamTear2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamTears1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamTears2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamTears3": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamTears0": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamguruguruLR": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowLY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowLX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowLAngle": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowLForm": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowRY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowRX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowRAngle": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBrowRForm": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param_angry_eyebrows": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param_cry_eyebrows": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param_cry_eyebrows02": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param_surprise_eyebrows": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param_smile_eyebrows": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramangry": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramcry1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramcry02": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramsad1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramsekimenn": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramsmile01": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramseriously": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramsurprised_01": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramquestion01": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramguruguru": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamAozame": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Parampanic": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramwakuwaku1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramwakuwaku2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramthinking01": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramkime": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramsmile03": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramsmile04": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramdoya": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Paramnomalaseri": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamAozame2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeshiwaON": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeHilight": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamMekakureON": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamCheekOFF": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamsweatON": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamsweatON2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamsweatON3": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeRShakingX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeRShakingY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeLShakingX2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEyeLShakingX3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParameyeLlashShakingX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParameyeRlashShakingX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param4": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param5": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param_tears_puru": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEmo1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEmo2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEmo3": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamEmo4": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamMouthForm": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamMouthOpenY": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param6": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamMouthside": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamMouthupdawn": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param9": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param14": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param17": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param16": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param18": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param13": {
+      "min": 0,
+      "max": 1,
+      "default": 1
+    },
+    "ParamMouthStrength": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBreath": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBodyPositionX": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamBodyAngleX": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamBodyAngleY": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamBodyAngleZ": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamBodyAngleY2": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamBodyAngleupdown": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamShoulderR": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamShoulderL": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamBodyAngleX_R_arm_Add": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamBodyAngleX_L_arm_Add": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "ParamOuterRYoke1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamOuterRYoke2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamOuterRYoke3": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamOuterLYoke1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamOuterLYoke2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamOuterLYoke3": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmL_layer3": {
+      "min": -1,
+      "max": 0,
+      "default": 0
+    },
+    "paramArmL_layer": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "paramArmL_layer2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmL01": {
+      "min": -30,
+      "max": 30,
+      "default": 0
+    },
+    "paramArmL01_contraction": {
+      "min": -10,
+      "max": 0,
+      "default": 0
+    },
+    "paramArmL02": {
+      "min": -240,
+      "max": 180,
+      "default": 0
+    },
+    "paramArmL02_contraction": {
+      "min": -10,
+      "max": 0,
+      "default": 0
+    },
+    "paramArmL05": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmL03": {
+      "min": -30,
+      "max": 30,
+      "default": 0
+    },
+    "paramArmL04": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "paramArmL09": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmL08": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmL07": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamUdeLYoke1": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param15": {
+      "min": 0,
+      "max": 10,
+      "default": 0
+    },
+    "ParamArmLStretch": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamArmCircumferenceL": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmR_layer3": {
+      "min": -1,
+      "max": 0,
+      "default": 0
+    },
+    "paramArmR_layer": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "paramArmR_layer2": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmR01": {
+      "min": -30,
+      "max": 30,
+      "default": 0
+    },
+    "paramArmR01_contraction": {
+      "min": -10,
+      "max": 0,
+      "default": 0
+    },
+    "paramArmR02": {
+      "min": -240,
+      "max": 180,
+      "default": 0
+    },
+    "paramArmR02_contraction": {
+      "min": -10,
+      "max": 0,
+      "default": 0
+    },
+    "paramArmR05": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmR03": {
+      "min": -30,
+      "max": 30,
+      "default": 0
+    },
+    "paramArmR04": {
+      "min": -10,
+      "max": 10,
+      "default": 0
+    },
+    "paramArmR07": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "paramArmR08": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "Param8": {
+      "min": 0,
+      "max": 10,
+      "default": 0
+    },
+    "ParamArmRStretch": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "ParamArmCircumferenceR": {
+      "min": 0,
+      "max": 1,
+      "default": 0
+    },
+    "hand_l_01": {
+      "min": -1,
+      "max": 0,
+      "default": 0
+    },
+    "hand_l_02": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_l_03": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_l_04": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_l_05": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_l_06": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_l_08": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_R_01": {
+      "min": -1,
+      "max": 0,
+      "default": 0
+    },
+    "hand_R_02": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_R_03": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_R_04": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_R_05": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_R_06": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "hand_R_07": {
+      "min": -1,
+      "max": 0,
+      "default": -1
+    },
+    "ParamhalfupribonX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamNecklace1": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamNecklace2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamNecklace3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamNecklaceFuwa1": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamNecklaceFuwa2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHoodDrawstring1": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHoodDrawstring2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHoodDrawstring3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHoodDrawstringFuwa1": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHoodDrawstringFuwa2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHoodDrawstringFuwa3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamShoulderBag1": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamShoulderBag2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamShoulderBagFuwa1": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamShoulderBagFuwa2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamChestX": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamChestY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param19": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param20": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param25": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param22": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param23": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "Param24": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairFront": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairFront2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairFront3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairFrontY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairFrontY2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairSide": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairSide2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairSide3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairSideY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairSideY2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairBack": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairBack2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairBack3": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairBackY": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamHairBackY2": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamFluffy": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    },
+    "ParamFluffy2A": {
+      "min": -1,
+      "max": 1,
+      "default": 0
+    }
+  },
+  "motions": {
+    "mtn_angry01_C": 1,
+    "mtn_angry01_L": 1,
+    "mtn_angry01_R": 1,
+    "mtn_bye01_C": 1,
+    "mtn_bye01_L": 1,
+    "mtn_bye01_R": 1,
+    "mtn_check01_C": 1,
+    "mtn_check01_L": 1,
+    "mtn_check01_R": 1,
+    "mtn_cry01_C": 1,
+    "mtn_cry01_L": 1,
+    "mtn_cry01_R": 1,
+    "mtn_denial01_C": 1,
+    "mtn_denial01_L": 1,
+    "mtn_denial01_R": 1,
+    "mtn_denial02_C": 1,
+    "mtn_denial02_L": 1,
+    "mtn_denial02_R": 1,
+    "mtn_idle01_C": 1,
+    "mtn_idle01_L": 1,
+    "mtn_idle01_R": 1,
+    "mtn_kime01_C": 1,
+    "mtn_kime01_L": 1,
+    "mtn_kime01_R": 1,
+    "mtn_look01_C": 1,
+    "mtn_look01_L": 1,
+    "mtn_look01_R": 1,
+    "mtn_nervous01_C": 1,
+    "mtn_nervous01_L": 1,
+    "mtn_nervous01_R": 1,
+    "mtn_nod01_C": 1,
+    "mtn_nod01_L": 1,
+    "mtn_nod01_R": 1,
+    "mtn_nod02_C": 1,
+    "mtn_nod02_L": 1,
+    "mtn_nod02_R": 1,
+    "mtn_question01_C": 1,
+    "mtn_question01_L": 1,
+    "mtn_question01_R": 1,
+    "mtn_sad01_C": 1,
+    "mtn_sad01_L": 1,
+    "mtn_sad01_R": 1,
+    "mtn_serious01_C": 1,
+    "mtn_serious01_L": 1,
+    "mtn_serious01_R": 1,
+    "mtn_smile01_C": 1,
+    "mtn_smile01_L": 1,
+    "mtn_smile01_R": 1,
+    "mtn_smile02_C": 1,
+    "mtn_smile02_L": 1,
+    "mtn_smile02_R": 1,
+    "mtn_surprised01_C": 1,
+    "mtn_surprised01_L": 1,
+    "mtn_surprised01_R": 1,
+    "mtn_thinking01_C": 1,
+    "mtn_thinking01_L": 1,
+    "mtn_thinking01_R": 1
+  },
+  "expressions": [
+    "exp_angry01.exp3",
+    "exp_angry02.exp3",
+    "exp_angry03.exp3",
+    "exp_angry04.exp3",
+    "exp_bsmile01.exp3",
+    "exp_bsmile02.exp3",
+    "exp_cry01.exp3",
+    "exp_cry02.exp3",
+    "exp_cry03.exp3",
+    "exp_heart01.exp3",
+    "exp_idle01.exp3",
+    "exp_idle02.exp3",
+    "exp_idle03.exp3",
+    "exp_kime01.exp3",
+    "exp_kime02.exp3",
+    "exp_kime03.exp3",
+    "exp_kirakira01.exp3",
+    "exp_pale01.exp3",
+    "exp_pale02.exp3",
+    "exp_panic01.exp3",
+    "exp_panic02.exp3",
+    "exp_question01.exp3",
+    "exp_sad01.exp3",
+    "exp_sad02.exp3",
+    "exp_sad03.exp3",
+    "exp_sad04.exp3",
+    "exp_sad05.exp3",
+    "exp_serious01.exp3",
+    "exp_serious02.exp3",
+    "exp_serious03.exp3",
+    "exp_shadow01.exp3",
+    "exp_shy01.exp3",
+    "exp_smile01.exp3",
+    "exp_smile02.exp3",
+    "exp_smile03.exp3",
+    "exp_smile04.exp3",
+    "exp_smile05.exp3",
+    "exp_smile06.exp3",
+    "exp_smile07.exp3",
+    "exp_smile08.exp3",
+    "exp_spin01.exp3",
+    "exp_surprised01.exp3",
+    "exp_surprised02.exp3",
+    "exp_thinking01.exp3",
+    "exp_upset01.exp3"
+  ],
+  "features": {
+    "eyeFollow": true,
+    "headFollow": true,
+    "bodyFollow": true,
+    "mouth": true,
+    "physics": true,
+    "expressions": true,
+    "pose": false,
+    "breath": true
+  },
+  "warnings": [
+    "idle.nonLooping: idle motions have Meta.Loop=false; the runtime will loop them explicitly",
+    "motion.unknownParameter: motion curves reference parameters missing from moc3: Param10, Param11",
+    "hitAreas.absent: model3.json has no HitAreas; pack hit boxes will be used",
+    "texture.webp: WebP textures are used; browsers and Electron are fine, native/Unity exporters need PNG"
+  ],
+  "generatedAt": "2026-10-27T16:06:13.103Z"
+}

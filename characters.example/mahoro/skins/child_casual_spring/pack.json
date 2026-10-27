@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "id": "mahoro.child_casual_spring",
+  "characterId": "mahoro",
+  "displayName": "Mahoro - Little Mahoro",
+  "model": "runtime/adv_live2d_mahoro_019_child_casual_spring_01.model3.json",
+  "renderer": "cubism5",
+  "canvas": {
+    "width": 6000,
+    "height": 9000
+  },
+  "scale": 1,
+  "anchor": [0.5, 1],
+  "actions": {
+    "idle": [
+      "mtn_idle01_C",
+      "mtn_idle01_L",
+      "mtn_idle01_R",
+      "mtn_idle02_C",
+      "mtn_idle02_L",
+      "mtn_idle02_R",
+      "mtn_idle03_C",
+      "mtn_idle03_L",
+      "mtn_idle03_R",
+      "mtn_idle04_C",
+      "mtn_idle04_L",
+      "mtn_idle04_R"
+    ],
+    "sleep": ["mtn_idle03_C", "mtn_idle03_L", "mtn_idle03_R"]
+  },
+  "expressions": {
+    "neutral": ["exp_idle01.exp3", "exp_idle02.exp3"],
+    "happy": ["exp_bsmile01.exp3", "exp_bsmile02.exp3", "exp_smile01.exp3"],
+    "sad": ["exp_sad01.exp3", "exp_sad02.exp3", "exp_cry01.exp3"],
+    "angry": ["exp_angry01.exp3"],
+    "surprised": ["exp_surprised01.exp3", "exp_surprised02.exp3"],
+    "shy": ["exp_shy01.exp3"],
+    "thinking": ["exp_thinking01.exp3", "exp_question01.exp3"],
+    "upset": ["exp_sad01.exp3"],
+    "cry": ["exp_cry01.exp3"],
+    "panic": ["exp_pale01.exp3", "exp_shadow01.exp3"],
+    "serious": ["exp_serious01.exp3", "exp_serious02.exp3", "exp_shadow01.exp3"],
+    "love": ["exp_bsmile01.exp3", "exp_smile01.exp3"],
+    "sleepy": ["exp_idle02.exp3", "exp_idle03.exp3", "exp_pale01.exp3"]
+  },
+  "parameters": {
+    "eyeX": "ParamEyeBallX",
+    "eyeY": "ParamEyeBallY",
+    "headX": "ParamAngleX",
+    "headY": "ParamAngleY",
+    "headZ": "ParamAngleZ",
+    "bodyX": "ParamBodyAngleX",
+    "bodyY": "ParamBodyAngleY",
+    "bodyZ": "ParamBodyAngleZ",
+    "mouthOpen": "ParamMouthOpenY",
+    "mouthForm": "ParamMouthForm",
+    "breath": "ParamBreath"
+  },
+  "hitAreas": [
+    {
+      "id": "head",
+      "rect": [0.2, 0.02, 0.6, 0.32]
+    },
+    {
+      "id": "body",
+      "rect": [0.12, 0.32, 0.76, 0.66]
+    }
+  ],
+  "idle": {
+    "minDelayMs": 6000,
+    "maxDelayMs": 15000,
+    "expressionChance": 0.35
+  },
+  "source": "Local fan-made Live2D model; personal use only."
+}

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "id": "mahoro.school_winter_hs_2nd",
+  "characterId": "mahoro",
+  "displayName": "Mahoro - Winter Uniform",
+  "model": "runtime/adv_live2d_mahoro_019_school_winter_hs_2nd.model3.json",
+  "renderer": "cubism5",
+  "canvas": {
+    "width": 6000,
+    "height": 9000
+  },
+  "scale": 1,
+  "anchor": [0.5, 1],
+  "actions": {
+    "idle": ["mtn_idle01_C", "mtn_idle01_L", "mtn_idle01_R"],
+    "talk": ["mtn_smile01_C", "mtn_smile01_L", "mtn_smile01_R"],
+    "tap_head": ["mtn_surprised01_C", "mtn_surprised01_L", "mtn_surprised01_R"],
+    "tap_body": [
+      "mtn_nod01_C",
+      "mtn_nod01_L",
+      "mtn_nod01_R",
+      "mtn_nod02_C",
+      "mtn_nod02_L",
+      "mtn_nod02_R"
+    ],
+    "drag": ["mtn_nervous01_C", "mtn_nervous01_L", "mtn_nervous01_R"],
+    "wake": ["mtn_surprised01_C", "mtn_surprised01_L", "mtn_surprised01_R"],
+    "greet": ["mtn_bye01_C", "mtn_bye01_L", "mtn_bye01_R"],
+    "comfort": [
+      "mtn_smile01_C",
+      "mtn_smile01_L",
+      "mtn_smile01_R",
+      "mtn_smile02_C",
+      "mtn_smile02_L",
+      "mtn_smile02_R"
+    ],
+    "nod": [
+      "mtn_nod01_C",
+      "mtn_nod01_L",
+      "mtn_nod01_R",
+      "mtn_nod02_C",
+      "mtn_nod02_L",
+      "mtn_nod02_R"
+    ],
+    "shake_head": [
+      "mtn_denial01_C",
+      "mtn_denial01_L",
+      "mtn_denial01_R",
+      "mtn_denial02_C",
+      "mtn_denial02_L",
+      "mtn_denial02_R"
+    ],
+    "wave": ["mtn_bye01_C", "mtn_bye01_L", "mtn_bye01_R"],
+    "think": ["mtn_thinking01_C", "mtn_thinking01_L", "mtn_thinking01_R"],
+    "laugh": ["mtn_smile02_C", "mtn_smile02_L", "mtn_smile02_R"]
+  },
+  "expressions": {
+    "neutral": ["exp_idle01.exp3", "exp_idle02.exp3"],
+    "happy": ["exp_bsmile01.exp3", "exp_bsmile02.exp3", "exp_smile01.exp3"],
+    "sad": ["exp_sad01.exp3", "exp_sad02.exp3", "exp_sad03.exp3"],
+    "angry": ["exp_angry01.exp3", "exp_angry02.exp3", "exp_angry03.exp3"],
+    "surprised": ["exp_surprised01.exp3", "exp_surprised02.exp3", "exp_panic01.exp3"],
+    "shy": ["exp_shy01.exp3", "exp_heart01.exp3"],
+    "thinking": ["exp_thinking01.exp3", "exp_question01.exp3"],
+    "upset": ["exp_upset01.exp3", "exp_sad01.exp3"],
+    "cry": ["exp_cry01.exp3", "exp_cry02.exp3", "exp_cry03.exp3"],
+    "panic": ["exp_panic01.exp3", "exp_panic02.exp3", "exp_pale01.exp3"],
+    "serious": ["exp_serious01.exp3", "exp_serious02.exp3", "exp_serious03.exp3"],
+    "love": ["exp_heart01.exp3", "exp_kirakira01.exp3", "exp_bsmile01.exp3"],
+    "sleepy": ["exp_idle02.exp3", "exp_idle03.exp3", "exp_pale01.exp3"]
+  },
+  "parameters": {
+    "eyeX": "ParamEyeBallX",
+    "eyeY": "ParamEyeBallY",
+    "headX": "ParamAngleX",
+    "headY": "ParamAngleY",
+    "headZ": "ParamAngleZ",
+    "bodyX": "ParamBodyAngleX",
+    "bodyY": "ParamBodyAngleY",
+    "bodyZ": "ParamBodyAngleZ",
+    "mouthOpen": "ParamMouthOpenY",
+    "mouthForm": "ParamMouthForm",
+    "breath": "ParamBreath"
+  },
+  "hitAreas": [
+    {
+      "id": "head",
+      "rect": [0.2, 0.02, 0.6, 0.32]
+    },
+    {
+      "id": "body",
+      "rect": [0.12, 0.32, 0.76, 0.66]
+    }
+  ],
+  "idle": {
+    "minDelayMs": 6000,
+    "maxDelayMs": 15000,
+    "expressionChance": 0.35
+  },
+  "source": "Local fan-made Live2D model; personal use only."
+}

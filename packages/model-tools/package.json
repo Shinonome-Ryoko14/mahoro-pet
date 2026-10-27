@@ -1,0 +1,29 @@
+{
+  "name": "@mahoro/model-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "mahoro-models": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./generate": "./src/generate.ts",
+    "./scan": "./src/scan.ts",
+    "./validate": "./src/validate.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "validate": "tsx src/cli.ts validate",
+    "scan": "tsx src/cli.ts scan"
+  },
+  "dependencies": {
+    "@mahoro/protocol": "workspace:*",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.8"
+  }
+}

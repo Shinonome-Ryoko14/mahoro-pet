@@ -52,9 +52,8 @@ work headless (SwiftShader), but the Electron window cannot be visually verified
 desktop run:
 
 ```bash
-pnpm dev            # terminal 1: renderer
-pnpm dev:ai         # terminal 2: AI service
-pnpm dev:desktop    # terminal 3: Electron (awaits Vite)
+pnpm dev:ai         # terminal 1: AI service
+pnpm dev:desktop    # terminal 2: starts Vite + Electron (do not also run pnpm dev)
 ```
 
 ## Packaging

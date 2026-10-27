@@ -18,11 +18,14 @@ pnpm import:models
 
 # 3. Start the browser preview (works without a GPU-capable desktop)
 pnpm dev
-#    open http://localhost 5173
+#    open http://localhost:5173
 
 # 4. Optional: start the AI service in mock mode
 pnpm dev:ai
 #    open http://localhost:8000/docs
+
+# 5. Desktop shell: starts Vite + Electron together (requires a graphical session)
+pnpm dev:desktop
 ```
 
 To use a real LLM, copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` (or run Ollama and set

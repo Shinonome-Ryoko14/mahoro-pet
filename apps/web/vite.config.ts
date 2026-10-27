@@ -67,6 +67,7 @@ function charactersPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
+  envDir: repoRoot,
   plugins: [react(), charactersPlugin()],
   server: {
     host: '0.0.0.0',

@@ -4,6 +4,8 @@ coverage
 assets
 characters
 docs/plan
+packages/pet-core/src/vendor
+packages/pet-core/vendor
 pnpm-lock.yaml
 *.moc3
 *.model3.json

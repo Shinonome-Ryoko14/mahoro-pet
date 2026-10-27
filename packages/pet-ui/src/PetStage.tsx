@@ -1,8 +1,17 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Emotion, Gesture, Pack } from '@mahoro/protocol';
-import type { BehaviorState } from '@mahoro/pet-core';
+import type { BehaviorState, LookPose } from '@mahoro/pet-core';
 import { PetController } from '@mahoro/pet-core';
+
+export interface PetDebugSnapshot {
+  state: BehaviorState;
+  expression: Emotion;
+  following: boolean;
+  fps: number;
+  look: LookPose;
+  parameters: Record<string, number | null>;
+}
 
 export interface PetStageHandle {
   startSpeaking(): void;
@@ -10,6 +19,8 @@ export interface PetStageHandle {
   applyControl(emotion: Emotion, gesture: Gesture, intensity: number): void;
   setMouthOpen(value: number): void;
   getState(): BehaviorState;
+  getDebug(): PetDebugSnapshot | null;
+  setGlobalPointer(x: number, y: number): void;
 }
 
 export interface PetStageProps {
@@ -23,6 +34,8 @@ export interface PetStageProps {
   onWarnings?: (warnings: string[]) => void;
   onError?: (message: string) => void;
   onReady?: () => void;
+  /** Move the host window while the user drags the character. */
+  onDragWindow?: (dx: number, dy: number) => void;
 }
 
 /**
@@ -35,6 +48,7 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<PetController | null>(null);
+  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
   const [loading, setLoading] = useState(true);
@@ -50,6 +64,8 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
         controllerRef.current?.applyControl(emotion, gesture, intensity),
       setMouthOpen: (value) => controllerRef.current?.setMouthOpen(value),
       getState: () => controllerRef.current?.currentState ?? 'idle',
+      getDebug: () => controllerRef.current?.getDebug() ?? null,
+      setGlobalPointer: (x, y) => controllerRef.current?.setGlobalPointer(x, y),
     }),
     [],
   );
@@ -116,14 +132,25 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     controllerRef.current?.handlePointerMove(event.clientX, event.clientY);
+    const origin = dragOriginRef.current;
+    if (origin) {
+      const dx = event.screenX - origin.x;
+      const dy = event.screenY - origin.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) {
+        callbacksRef.current.onDragWindow?.(dx, dy);
+        dragOriginRef.current = { x: event.screenX, y: event.screenY };
+      }
+    }
   };
   const handlePointerLeave = () => controllerRef.current?.handlePointerLeave();
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     controllerRef.current?.handlePointerDown(event.clientX, event.clientY);
+    dragOriginRef.current = { x: event.screenX, y: event.screenY };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const handlePointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     controllerRef.current?.handlePointerUp(event.clientX, event.clientY);
+    dragOriginRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }

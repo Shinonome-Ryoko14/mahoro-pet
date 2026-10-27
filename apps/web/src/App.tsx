@@ -128,19 +128,55 @@ export function App() {
     if (skinId) localStorage.setItem('mahoro.skin', skinId);
   }, [skinId]);
 
+  // In the desktop shell, follow the global cursor (30Hz). Falls back to the local pointer on
+  // Wayland, where the bridge returns null.
+  useEffect(() => {
+    if (!bridge) return;
+    let timer = 0;
+    let cancelled = false;
+    const poll = async () => {
+      if (cancelled) return;
+      if (!document.hidden) {
+        const cursor = await bridge.getGlobalMouse().catch(() => null);
+        const canvas = document.querySelector<HTMLCanvasElement>('.pet-canvas');
+        if (cursor && canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const centerX = window.screenX + rect.left + rect.width / 2;
+          const centerY = window.screenY + rect.top + rect.height / 2;
+          const nx = (cursor.x - centerX) / (window.screen.width * 0.35);
+          const ny = -(cursor.y - centerY) / (window.screen.height * 0.35);
+          petRef.current?.setGlobalPointer(nx, ny);
+        }
+      }
+      if (!cancelled) timer = window.setTimeout(poll, 33);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [bridge]);
+
+  // Debug hook used by the headless smoke test and the settings panel.
+  useEffect(() => {
+    window.__mahoroDebug = () => petRef.current?.getDebug() ?? null;
+    return () => {
+      delete window.__mahoroDebug;
+    };
+  }, []);
+
   // Desktop bridge: platform class + tray events.
   useEffect(() => {
     if (!bridge) return;
     document.body.classList.add('electron');
     bridge.send({ type: 'window.setAlwaysOnTop', enabled: alwaysOnTop });
     const unsubscribe = bridge.onEvent((event) => {
-      if (event.type === 'tray.toggleClickThrough') {
-        setClickThrough((value) => {
-          bridge.send({ type: 'window.setClickThrough', enabled: !value });
-          return !value;
-        });
+      if (event.type === 'tray.clickThroughChanged') {
+        setClickThrough(event.enabled);
       }
       if (event.type === 'shortcut.stopSpeaking') stopSpeaking();
+      if (event.type === 'tray.openSettings') setSettingsOpen(true);
+      if (event.type === 'tray.toggleChat') setShowChat((value) => !value);
       if (event.type === 'tray.toggleVisibility') {
         bridge.send({ type: 'window.show' });
       }
@@ -403,6 +439,9 @@ export function App() {
               onWarnings={setWarnings}
               onError={(message) => setLoadError(message)}
               onReady={handleModelReady}
+              onDragWindow={
+                bridge ? (dx, dy) => bridge.send({ type: 'window.dragBy', dx, dy }) : undefined
+              }
             />
           ) : (
             <div className="pet-placeholder">

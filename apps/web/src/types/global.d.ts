@@ -5,6 +5,7 @@ import type { DesktopBridge } from '@mahoro/protocol';
 declare global {
   interface Window {
     mahoroDesktop?: DesktopBridge;
+    __mahoroDebug?: () => unknown;
   }
 }
 

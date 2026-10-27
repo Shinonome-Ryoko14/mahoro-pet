@@ -107,6 +107,11 @@ class Store:
                     );
                     """
                 )
+            # If the FTS table was just created for an existing database, rebuild it once.
+            chunks = self._conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()
+            fts = self._conn.execute("SELECT COUNT(*) AS n FROM chunks_fts").fetchone()
+            if chunks and fts and int(chunks["n"]) > 0 and int(fts["n"]) == 0:
+                self._conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('rebuild')")
             self._conn.executescript(
                 """
                 CREATE TRIGGER IF NOT EXISTS chunks_ai AFTER INSERT ON chunks BEGIN

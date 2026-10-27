@@ -129,12 +129,19 @@ function rebuildTrayMenu(): void {
   tray.setToolTip('Mahoro Pet');
 }
 
+function loadAppIcon(name: string): Electron.NativeImage {
+  const iconPath = join(app.getAppPath(), 'assets', name);
+  try {
+    return existsSync(iconPath)
+      ? nativeImage.createFromBuffer(readFileSync(iconPath))
+      : nativeImage.createEmpty();
+  } catch {
+    return nativeImage.createEmpty();
+  }
+}
+
 function createTray(): void {
-  const iconPath = join(app.getAppPath(), 'assets', 'tray.png');
-  const icon = existsSync(iconPath)
-    ? nativeImage.createFromPath(iconPath)
-    : nativeImage.createEmpty();
-  tray = new Tray(icon);
+  tray = new Tray(loadAppIcon('tray.png'));
   rebuildTrayMenu();
   tray.on('click', () => {
     if (process.platform === 'darwin') {
@@ -152,6 +159,7 @@ function setClickThrough(enabled: boolean): void {
     mainWindow.setFocusable(!enabled);
   }
   rebuildTrayMenu();
+  emit({ type: 'tray.clickThroughChanged', enabled });
 }
 
 function setAlwaysOnTop(enabled: boolean): void {
@@ -237,7 +245,7 @@ function createWindow(): void {
     backgroundColor: '#00000000',
     show: false,
     title: 'Mahoro Pet',
-    icon: join(app.getAppPath(), 'assets', 'icon.png'),
+    icon: loadAppIcon('icon.png'),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -354,10 +362,7 @@ function registerShortcuts(): void {
     { accelerator: 'CommandOrControl+Shift+M', action: toggleVisibility },
     {
       accelerator: 'CommandOrControl+Shift+T',
-      action: () => {
-        setClickThrough(!clickThrough);
-        emit({ type: 'tray.toggleClickThrough' });
-      },
+      action: () => setClickThrough(!clickThrough),
     },
     {
       accelerator: 'CommandOrControl+Shift+S',

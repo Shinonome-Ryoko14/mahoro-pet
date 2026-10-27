@@ -22,7 +22,7 @@ export type DesktopCommand = z.infer<typeof DesktopCommandSchema>;
 /** Events pushed from the main process to the renderer. */
 export const DesktopEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tray.toggleVisibility') }),
-  z.object({ type: z.literal('tray.toggleClickThrough') }),
+  z.object({ type: z.literal('tray.clickThroughChanged'), enabled: z.boolean() }),
   z.object({ type: z.literal('tray.openSettings') }),
   z.object({ type: z.literal('tray.toggleChat') }),
   z.object({ type: z.literal('shortcut.stopSpeaking') }),

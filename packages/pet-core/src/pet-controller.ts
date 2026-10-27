@@ -130,6 +130,16 @@ export class PetController {
     this.look.setPointer(null);
   }
 
+  /** Pointer direction from a global (screen) cursor, normalized to [-1, 1] around the pet. */
+  setGlobalPointer(x: number, y: number): void {
+    this.pointerActive = true;
+    this.pointerNorm = {
+      x: Math.max(-1, Math.min(1, x)),
+      y: Math.max(-1, Math.min(1, y)),
+    };
+    this.look.setPointer(this.pointerNorm.x, this.pointerNorm.y);
+  }
+
   handlePointerDown(clientX: number, clientY: number): void {
     this.pointerDown = { x: clientX, y: clientY, dragging: false };
   }
@@ -236,6 +246,7 @@ export class PetController {
       const step = Math.min(0.1, this.accumulator);
       this.accumulator = 0;
       this.step(now, step);
+      this.model.update(step);
       this.render();
       this.frames += 1;
     }
@@ -272,5 +283,23 @@ export class PetController {
   /** Exposed for settings/debug panels. */
   get actionSlots(): ActionSlot[] {
     return this.model.getActionSlots();
+  }
+
+  getDebug() {
+    return {
+      state: this.state,
+      expression: this.model.currentExpression,
+      following: this.pointerActive,
+      fps: this.lastStats.fps,
+      look: this.lookPose,
+      parameters: {
+        headX: this.model.readParameter(this.pack.parameters.headX),
+        eyeX: this.model.readParameter(this.pack.parameters.eyeX),
+        bodyX: this.model.readParameter(this.pack.parameters.bodyX),
+        mouthOpen: this.model.readParameter(this.pack.parameters.mouthOpen),
+        mouthForm: this.model.readParameter(this.pack.parameters.mouthForm),
+      },
+      model: this.model.getDebugInfo(),
+    };
   }
 }

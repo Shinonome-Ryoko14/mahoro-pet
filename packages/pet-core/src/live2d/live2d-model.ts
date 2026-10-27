@@ -630,9 +630,12 @@ export class Live2DModel {
     this.report = { warnings: [], parameters: [], motionGroups: [], expressions: [] };
   }
 
+  private lookCalls = 0;
+
   private applyLook(model: CubismModel): void {
     const pack = this.pack;
     if (!pack) return;
+    this.lookCalls += 1;
     const pose = this.lookPose;
     this.addParameter(model, pack.parameters.eyeX, pose.eyeX, 1);
     this.addParameter(model, pack.parameters.eyeY, pose.eyeY, 1);
@@ -647,7 +650,7 @@ export class Live2DModel {
 
   private applyMouth(model: CubismModel): void {
     const pack = this.pack;
-    if (!pack) return;
+    if (!pack || this.mouthOpen <= 0.001) return;
     const id = pack.parameters.mouthOpen;
     if (!id) return;
     const handle = CubismFramework.getIdManager().getId(id);
@@ -672,9 +675,32 @@ export class Live2DModel {
     return this.setting ? motionGroupNames(this.setting) : [];
   }
 
+  /** Read a raw Cubism parameter value by ID (for diagnostics/tests). */
+  readParameter(id: string | undefined): number | null {
+    const model = this.userModel.getModel();
+    if (!model || !id) return null;
+    const handle = CubismFramework.getIdManager().getId(id);
+    const index = model.getParameterIndex(handle);
+    if (index >= model.getParameterCount()) return null;
+    return model.getParameterValueByIndex(index);
+  }
+
   /** Seconds since load, used by tests to wait for shaders. */
   get timeSinceLoad(): number {
     return (performance.now() - this.shaderReadyAt) / 1000;
+  }
+
+  getDebugInfo() {
+    const count = this.scheduler?.getUpdatableCount() ?? -1;
+    const orders = Array.from({ length: Math.max(0, count) }, (_, index) =>
+      this.scheduler?.getUpdatable(index)?.getExecutionOrder(),
+    );
+    return {
+      schedulerCount: count,
+      orders,
+      lookCalls: this.lookCalls,
+      loaded: this.loaded,
+    };
   }
 
   setShaderPath(path: string): void {

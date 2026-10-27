@@ -5,16 +5,15 @@ import {
   ipcMain,
   Menu,
   nativeImage,
-  net,
   protocol,
   screen,
   shell,
   Tray,
   type Rectangle,
 } from 'electron';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { Readable } from 'node:stream';
 import { DesktopCommandSchema, type DesktopEvent } from '@mahoro/protocol';
 
 protocol.registerSchemesAsPrivileged([
@@ -158,6 +157,7 @@ function setClickThrough(enabled: boolean): void {
     mainWindow.setIgnoreMouseEvents(enabled, { forward: true });
     mainWindow.setFocusable(!enabled);
   }
+  writeState({ clickThrough: enabled });
   rebuildTrayMenu();
   emit({ type: 'tray.clickThroughChanged', enabled });
 }
@@ -208,6 +208,21 @@ async function loadRenderer(win: BrowserWindow): Promise<void> {
   await win.loadURL('mahoro://app/index.html');
 }
 
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.moc3': 'application/octet-stream',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml',
+};
+
 /** Serve the built web app (and local characters) over a privileged custom scheme. */
 function registerAppProtocol(): void {
   const webRoot = resolve(__dirname, '..', 'webdist');
@@ -216,13 +231,27 @@ function registerAppProtocol(): void {
     const url = new URL(request.url);
     const pathname = decodeURIComponent(url.pathname).replace(/^\/+/, '');
     const isCharacters = pathname === 'characters' || pathname.startsWith('characters/');
-    const root = isCharacters && app.isPackaged ? resolve(process.resourcesPath) : webRoot;
+    const packaged = app.isPackaged;
+    const root = isCharacters && packaged ? resolve(process.resourcesPath) : webRoot;
     const filePath = normalize(resolve(root, pathname || 'index.html'));
-    const allowed = isCharacters && app.isPackaged ? resourcesRoot : webRoot;
-    if (!filePath.startsWith(allowed) || !existsSync(filePath)) {
+    const allowed = isCharacters && packaged ? resourcesRoot : webRoot;
+    if (!filePath.startsWith(allowed) || !existsSync(filePath) || !statSync(filePath).isFile()) {
       return new Response('not found', { status: 404 });
     }
-    return net.fetch(pathToFileURL(filePath).toString());
+    const extension = filePath.slice(filePath.lastIndexOf('.')).toLowerCase();
+    const contentType =
+      extension === '.json'
+        ? 'application/json; charset=utf-8'
+        : (MIME_TYPES[extension] ?? 'application/octet-stream');
+    const stream = Readable.toWeb(createReadStream(filePath)) as ReadableStream<Uint8Array>;
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': 'no-cache',
+        'Access-Control-Allow-Origin': '*',
+      },
+    });
   });
 }
 

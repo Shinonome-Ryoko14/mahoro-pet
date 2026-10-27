@@ -128,6 +128,23 @@ export function App() {
     if (skinId) localStorage.setItem('mahoro.skin', skinId);
   }, [skinId]);
 
+  // Sync window flags saved by the main process.
+  useEffect(() => {
+    if (!bridge) return;
+    let cancelled = false;
+    void Promise.all([
+      bridge.loadSetting<boolean>('clickThrough'),
+      bridge.loadSetting<boolean>('alwaysOnTop'),
+    ]).then(([savedClickThrough, savedAlwaysOnTop]) => {
+      if (cancelled) return;
+      if (typeof savedClickThrough === 'boolean') setClickThrough(savedClickThrough);
+      if (typeof savedAlwaysOnTop === 'boolean') setAlwaysOnTop(savedAlwaysOnTop);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bridge]);
+
   // In the desktop shell, follow the global cursor (30Hz). Falls back to the local pointer on
   // Wayland, where the bridge returns null.
   useEffect(() => {

@@ -55,12 +55,47 @@ async function main(): Promise<void> {
   // Move the pointer towards the upper-right of the canvas to trigger eye/head follow.
   await page.mouse.move(box.x + box.width * 0.82, box.y + box.height * 0.22, { steps: 20 });
   await page.waitForTimeout(1200);
+  const follow = (await page.evaluate(() => window.__mahoroDebug?.())) as
+    { look?: { eyeX?: number }; state?: string } | null | undefined;
+  if (!follow?.look || (follow.look.eyeX ?? 0) < 0.1) {
+    throw new Error(`pointer follow did not move the model: ${JSON.stringify(follow)}`);
+  }
   await page.screenshot({ path: resolve(outDir, '02-follow.png') });
 
   // Tap the head, then wait for the reaction motion.
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.16);
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(500);
+  const tap = (await page.evaluate(() => window.__mahoroDebug?.())) as
+    { state?: string; expression?: string } | null | undefined;
+  if (tap?.state !== 'react') {
+    throw new Error(`tap did not enter react state: ${JSON.stringify(tap)}`);
+  }
   await page.screenshot({ path: resolve(outDir, '03-tap-head.png') });
+
+  // Optional full-stack chat check when the AI service is running.
+  const aiText = (await page.locator('.ai-status').innerText()).toLowerCase();
+  if (!aiText.includes('offline')) {
+    const input = page.locator('.chat-input textarea');
+    await input.fill('你好');
+    await input.press('Enter');
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll('.chat-message.role-assistant p')].some(
+          (element) =>
+            !element.classList.contains('thinking') &&
+            (element.textContent ?? '').trim().length > 0,
+        ),
+      null,
+      { timeout: 30_000 },
+    );
+    const reply = await page
+      .locator('.chat-message.role-assistant p:not(.thinking)')
+      .last()
+      .innerText();
+    if (!reply.trim()) throw new Error('empty assistant reply');
+    console.info(`chat reply: ${reply.slice(0, 80)}`);
+    await page.screenshot({ path: resolve(outDir, '05-chat.png') });
+  }
 
   // Switch to the winter uniform skin and wait for the new model.
   const skinButton = page.locator('.skin-picker button', { hasText: 'Winter Uniform' });

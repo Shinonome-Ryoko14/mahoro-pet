@@ -160,6 +160,9 @@ async function commandValidate(path: string, asJson: boolean): Promise<number> {
   const target = resolve(path);
   let results;
   const fileName = target.split('/').pop();
+  if (fileName === 'character.json') {
+    return commandCharacter(target, asJson);
+  }
   if (fileName === 'pack.json' || fileName?.endsWith('.json')) {
     results = [await validatePackFile(target)];
   } else {

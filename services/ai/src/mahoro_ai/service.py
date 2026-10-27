@@ -185,7 +185,8 @@ class ChatService:
                     has_gesture = bool(
                         control.raw_tags.get("gesture") or control.raw_tags.get("action")
                     )
-                    if visible or (has_emotion and has_gesture):
+                    has_intensity = bool(control.raw_tags.get("intensity"))
+                    if visible or (has_emotion and has_gesture and has_intensity):
                         control_emotion = control.emotion
                         control_gesture = control.gesture
                         control_intensity = control.intensity

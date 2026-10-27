@@ -555,6 +555,9 @@ export class Live2DModel {
     this.motionUpdated = false;
     if (!motionManager.isFinished()) {
       this.motionUpdated = motionManager.updateMotion(model, dt);
+    } else if (this.currentPriority !== 0) {
+      this.currentPriority = 0;
+      this.currentMotionSlot = null;
     }
     this.scheduler?.onLateUpdate(model, dt);
     model.saveParameters();

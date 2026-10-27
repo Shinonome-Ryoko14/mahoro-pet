@@ -21,5 +21,8 @@
     "electron-builder": "^25.1.8",
     "esbuild": "^0.24.2",
     "typescript": "^5.7.2"
-  }
+  },
+  "description": "Mahoro Pet desktop shell (Electron): transparent window, tray and shortcuts.",
+  "author": "Mahoro Pet",
+  "license": "UNLICENSED"
 }

@@ -103,6 +103,7 @@ export class BehaviorMachine {
   private lastIdleMotionAt = -Infinity;
   private readonly lastActionAt = new Map<ActionSlot, number>();
   private mouthOpen = 0;
+  private lastPointer: { x: number; y: number } | null = null;
 
   constructor(
     options: { config?: Partial<BehaviorConfig>; random?: RandomSource; now?: number } = {},
@@ -209,9 +210,14 @@ export class BehaviorMachine {
       }
     }
 
-    if (input.pointer && (Math.abs(input.pointer.x) > 0.05 || Math.abs(input.pointer.y) > 0.05)) {
-      activity = true;
+    if (input.pointer) {
+      const moved =
+        this.lastPointer === null ||
+        Math.abs(input.pointer.x - this.lastPointer.x) > 0.005 ||
+        Math.abs(input.pointer.y - this.lastPointer.y) > 0.005;
+      if (moved) activity = true;
     }
+    this.lastPointer = input.pointer ? { x: input.pointer.x, y: input.pointer.y } : null;
     if (activity) this.lastActivityAt = now;
     this.following = input.pointer !== null;
 

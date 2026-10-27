@@ -84,6 +84,20 @@ describe('BehaviorMachine', () => {
     ).toBe(true);
   });
 
+  it('does not stay awake forever when the pointer is stationary', () => {
+    const machine = new BehaviorMachine({
+      now: 0,
+      random: () => 0.5,
+      config: { sleepAfterMs: 10_000 },
+    });
+    const pointer = { x: 0.5, y: 0.5 };
+    tick(machine, 100, [], pointer);
+    const still = tick(machine, 5_000, [], pointer);
+    expect(still.state).not.toBe('sleep');
+    const asleep = tick(machine, 12_000, [], pointer);
+    expect(asleep.state).toBe('sleep');
+  });
+
   it('follows the pointer without leaving idle behavior available', () => {
     const machine = new BehaviorMachine({ now: 0, random: () => 0.5 });
     const output = tick(machine, 100, [], { x: 0.8, y: 0.2 });

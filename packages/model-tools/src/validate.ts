@@ -120,6 +120,17 @@ export async function validatePackFile(packPath: string): Promise<PackValidation
     }
   }
 
+  for (const group of pack.ambientMotions) {
+    if (!motionGroups.has(group)) {
+      issues.push({
+        severity: 'error',
+        code: 'ambient.missing',
+        message: `ambientMotions references unknown motion group ${group}`,
+        file: absolutePackPath,
+      });
+    }
+  }
+
   const expressionNames = new Set(scan.expressions.map((expression) => expression.name));
   for (const [emotion, names] of Object.entries(pack.expressions)) {
     for (const name of names) {

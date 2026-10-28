@@ -40,8 +40,6 @@ export interface BehaviorConfig {
   sleepAfterMs: number;
   reactDurationMs: number;
   dragSettleMs: number;
-  /** Minimum gap between two automatic idle motions. */
-  idleMotionCooldownMs: number;
   idleMinDelayMs: number;
   idleMaxDelayMs: number;
   idleExpressionChance: number;
@@ -56,7 +54,6 @@ export const DEFAULT_BEHAVIOR_CONFIG: BehaviorConfig = {
   sleepAfterMs: 5 * 60_000,
   reactDurationMs: 1400,
   dragSettleMs: 500,
-  idleMotionCooldownMs: 2500,
   idleMinDelayMs: 6000,
   idleMaxDelayMs: 15000,
   idleExpressionChance: 0.22,
@@ -106,7 +103,6 @@ export class BehaviorMachine {
   private speaking = false;
   private dragging = false;
   private nextIdleAt = 0;
-  private lastIdleMotionAt = -Infinity;
   private readonly lastActionAt = new Map<ActionSlot, number>();
   private mouthOpen = 0;
   private lastPointer: { x: number; y: number } | null = null;
@@ -253,16 +249,12 @@ export class BehaviorMachine {
     }
 
     if (this.state === 'idle' || this.state === 'follow') {
-      if (
-        now >= this.nextIdleAt &&
-        now - this.lastIdleMotionAt >= this.config.idleMotionCooldownMs
-      ) {
-        this.playAction('idle', 'idle', now, commands);
-        this.lastIdleMotionAt = now;
+      if (now >= this.nextIdleAt) {
         this.nextIdleAt = now + this.randomIdleDelay();
         if (this.random() < this.config.idleExpressionChance) {
           const emotion = this.pickAmbientEmotion();
           this.emitExpression(emotion, 0.45, commands);
+          this.expressionResetAt = now + 6000;
         }
       }
     }

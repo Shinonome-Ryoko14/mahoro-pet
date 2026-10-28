@@ -13,26 +13,63 @@
   "anchor": [0.5, 1],
   "actions": {
     "idle": ["mtn_idle01_C", "mtn_idle01_L", "mtn_idle01_R"],
-    "talk": ["mtn_smile01_C", "mtn_smile01_L", "mtn_smile01_R"],
-    "tap_head": ["mtn_surprised01_C", "mtn_surprised01_L", "mtn_surprised01_R"],
+    "talk": ["mtn_idle01_C", "mtn_idle01_L", "mtn_idle01_R"],
+    "tap_head": [
+      "mtn_surprised01_C",
+      "mtn_surprised01_L",
+      "mtn_surprised01_R",
+      "mtn_question01_C",
+      "mtn_question01_L",
+      "mtn_question01_R"
+    ],
     "tap_body": [
       "mtn_nod01_C",
       "mtn_nod01_L",
       "mtn_nod01_R",
-      "mtn_nod02_C",
-      "mtn_nod02_L",
-      "mtn_nod02_R"
+      "mtn_smile01_C",
+      "mtn_smile01_L",
+      "mtn_smile01_R",
+      "mtn_kime01_C",
+      "mtn_kime01_L",
+      "mtn_kime01_R"
     ],
-    "drag": ["mtn_nervous01_C", "mtn_nervous01_L", "mtn_nervous01_R"],
-    "wake": ["mtn_surprised01_C", "mtn_surprised01_L", "mtn_surprised01_R"],
-    "greet": ["mtn_bye01_C", "mtn_bye01_L", "mtn_bye01_R"],
+    "drag": [
+      "mtn_nervous01_C",
+      "mtn_nervous01_L",
+      "mtn_nervous01_R",
+      "mtn_surprised01_C",
+      "mtn_surprised01_L",
+      "mtn_surprised01_R"
+    ],
+    "wake": [
+      "mtn_surprised01_C",
+      "mtn_surprised01_L",
+      "mtn_surprised01_R",
+      "mtn_question01_C",
+      "mtn_question01_L",
+      "mtn_question01_R",
+      "mtn_idle01_C",
+      "mtn_idle01_L",
+      "mtn_idle01_R"
+    ],
+    "greet": [
+      "mtn_bye01_C",
+      "mtn_bye01_L",
+      "mtn_bye01_R",
+      "mtn_smile01_C",
+      "mtn_smile01_L",
+      "mtn_smile01_R",
+      "mtn_nod01_C",
+      "mtn_nod01_L",
+      "mtn_nod01_R"
+    ],
     "comfort": [
       "mtn_smile01_C",
       "mtn_smile01_L",
       "mtn_smile01_R",
-      "mtn_smile02_C",
-      "mtn_smile02_L",
-      "mtn_smile02_R"
+      "mtn_nod01_C",
+      "mtn_nod01_L",
+      "mtn_nod01_R"
     ],
     "nod": [
       "mtn_nod01_C",
@@ -51,11 +88,36 @@
       "mtn_denial02_R"
     ],
     "wave": ["mtn_bye01_C", "mtn_bye01_L", "mtn_bye01_R"],
-    "think": ["mtn_thinking01_C", "mtn_thinking01_L", "mtn_thinking01_R"],
-    "laugh": ["mtn_smile02_C", "mtn_smile02_L", "mtn_smile02_R"]
+    "think": [
+      "mtn_thinking01_C",
+      "mtn_thinking01_L",
+      "mtn_thinking01_R",
+      "mtn_question01_C",
+      "mtn_question01_L",
+      "mtn_question01_R"
+    ],
+    "laugh": [
+      "mtn_smile02_C",
+      "mtn_smile02_L",
+      "mtn_smile02_R",
+      "mtn_kime01_C",
+      "mtn_kime01_L",
+      "mtn_kime01_R",
+      "mtn_smile01_C",
+      "mtn_smile01_L",
+      "mtn_smile01_R"
+    ]
   },
+  "ambientMotions": [
+    "mtn_look01_C",
+    "mtn_look01_L",
+    "mtn_look01_R",
+    "mtn_check01_C",
+    "mtn_check01_L",
+    "mtn_check01_R"
+  ],
   "expressions": {
-    "neutral": ["exp_idle01.exp3", "exp_idle02.exp3"],
+    "neutral": ["exp_idle01.exp3", "exp_idle03.exp3"],
     "happy": ["exp_smile01.exp3", "exp_smile03.exp3", "exp_smile05.exp3"],
     "sad": ["exp_cry01.exp3", "exp_cry02.exp3", "exp_cry03.exp3"],
     "angry": ["exp_angry01.exp3", "exp_angry02.exp3", "exp_angry03.exp3"],

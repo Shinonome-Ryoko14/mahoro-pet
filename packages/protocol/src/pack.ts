@@ -140,6 +140,8 @@ export const PackSchema = z
     scale: z.number().positive().default(1),
     anchor: AnchorSchema.default([0.5, 1]),
     actions: ActionMapSchema.default({}),
+    /** Existing motion groups used as occasional idle variety, not tied to a semantic slot. */
+    ambientMotions: z.array(NonEmptyString).default([]),
     expressions: ExpressionMapSchema.default({}),
     parameters: ParameterMapSchema.default({}),
     hitAreas: z.array(HitAreaSchema).default([]),

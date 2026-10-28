@@ -32,7 +32,8 @@
     "typecheck:ai": "uv run --project services/ai mypy services/ai/src",
     "validate:packs": "pnpm exec tsx packages/model-tools/src/cli.ts validate characters",
     "import:models": "tsx scripts/import-models.ts",
-    "screenshot": "tsx scripts/screenshot.ts"
+    "screenshot": "tsx scripts/screenshot.ts",
+    "test:ui:mock": "tsx scripts/electron-ui-smoke.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

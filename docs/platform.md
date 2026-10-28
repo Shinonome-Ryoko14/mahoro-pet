@@ -22,7 +22,11 @@ UI only follows the pointer while it is over the pet canvas.
   content outside the window; the window is clamped to the current display work area.
 - The speech bubble is laid out directly above the pet stage, so it stays attached when the window
   is resized.
-- Tray menu: show/hide, click-through, always-on-top, open settings/chat, stop speaking, quit.
+- Tray menu: show/hide, click-through, always-on-top, reset window, open settings/chat, stop
+  speaking, quit.
+- The top toolbar is hidden by default to keep the pet unobtrusive. A 28px floating ☰ button
+  toggles it; right-clicking the character opens a menu; the mouse wheel over the character cycles
+  skins.
 - Global shortcuts:
   - `Ctrl/Cmd+Shift+M` show/hide
   - `Ctrl/Cmd+Shift+T` click-through

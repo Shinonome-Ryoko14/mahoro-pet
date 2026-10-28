@@ -26,16 +26,29 @@
       "mtn_idle04_L",
       "mtn_idle04_R"
     ],
-    "sleep": ["mtn_idle03_C", "mtn_idle03_L", "mtn_idle03_R"]
+    "talk": ["mtn_idle01_C", "mtn_idle01_L", "mtn_idle01_R"],
+    "sleep": [
+      "mtn_idle03_C",
+      "mtn_idle03_L",
+      "mtn_idle03_R",
+      "mtn_idle04_C",
+      "mtn_idle04_L",
+      "mtn_idle04_R",
+      "mtn_idle02_C",
+      "mtn_idle02_L",
+      "mtn_idle02_R"
+    ],
+    "wake": ["mtn_idle01_C", "mtn_idle01_L", "mtn_idle01_R"]
   },
+  "ambientMotions": [],
   "expressions": {
-    "neutral": ["exp_idle01.exp3", "exp_idle02.exp3"],
+    "neutral": ["exp_idle01.exp3", "exp_idle03.exp3"],
     "happy": ["exp_smile01.exp3", "exp_smile03.exp3", "exp_smile02.exp3"],
     "sad": ["exp_cry01.exp3", "exp_pale01.exp3", "exp_pale02.exp3"],
     "angry": ["exp_angry01.exp3"],
     "surprised": ["exp_surprised01.exp3", "exp_surprised02.exp3"],
     "shy": ["exp_shy01.exp3"],
-    "thinking": ["exp_serious01.exp3", "exp_serious02.exp3", "exp_idle02.exp3"],
+    "thinking": ["exp_serious01.exp3", "exp_serious02.exp3", "exp_thinking01.exp3"],
     "upset": ["exp_sad01.exp3"],
     "cry": ["exp_cry01.exp3"],
     "panic": ["exp_pale01.exp3", "exp_shadow01.exp3"],

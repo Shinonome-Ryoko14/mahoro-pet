@@ -18,13 +18,23 @@ Status as of **2026-10-28**. The project started from the outline in `docs/plan/
 - [x] local persona knowledge (original sample dialogue/world notes)
 - [x] docs + CI + Playwright smoke screenshots
 
-## v0.2 — polish the interaction
+## v0.2 — Phase 1 UX / idle pass (implemented)
 
+- [x] Small floating menu button; toolbar hidden until requested
+- [x] Right-click menu for skins/chat/settings/window actions
+- [x] Mouse-wheel skin cycling
+- [x] Idle motion sequence with cross-fades; automatic return to idle
+- [x] Eye blink during idle; closed-eye `neutral` expression removed
+- [x] Ambient `look`/`check` motions from existing model data
+- [x] Window scale resizes the BrowserWindow with display clamping + reset shortcut
+
+## Phase 2 — authored motion pack
+
+- [ ] Author/import new Cubism motions (crouch, sit, leg swing, stretch)
+- [ ] Optional chair/prop layer and sitting pose
+- [ ] Motion-pack import + preview UI
 - [ ] Verify mouth sync with real TTS amplitude/viseme
-- [ ] Tune look strength and idle sway against all three models
 - [ ] Expression intensity blending instead of fade-only
-- [ ] Drag the Electron window with the character (pointer capture + `window.dragBy`)
-- [ ] Pet-only mode vs chat mode layouts in the desktop shell
 - [ ] Multi-monitor/DPI test matrix
 - [ ] Persist window scale and skin per character
 - [ ] Better sleep animation and wake sequence

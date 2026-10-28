@@ -12,14 +12,16 @@ function tick(
 }
 
 describe('BehaviorMachine', () => {
-  it('starts idle and emits an idle motion after the delay', () => {
-    const machine = new BehaviorMachine({ now: 0, random: () => 0.5 });
+  it('starts idle and emits an ambient expression after the delay', () => {
+    const machine = new BehaviorMachine({
+      now: 0,
+      random: () => 0.5,
+      config: { idleExpressionChance: 1 },
+    });
     const first = tick(machine, 0);
     expect(first.state).toBe('idle');
     const later = tick(machine, 11_000);
-    expect(
-      later.commands.some((command) => command.type === 'motion' && command.slot === 'idle'),
-    ).toBe(true);
+    expect(later.commands.some((command) => command.type === 'expression')).toBe(true);
   });
 
   it('reacts to a head tap and applies the reaction cooldown', () => {

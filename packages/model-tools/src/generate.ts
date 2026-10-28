@@ -65,25 +65,25 @@ const ACTION_RULES: ActionRule[] = [
  * stays latched during idle. Strong reactions (angry/surprised/panic) may keep open mouths.
  */
 const EMOTION_RULES: Record<Emotion, RegExp[]> = {
-  neutral: [/idle0?1/i, /idle0?2/i],
+  neutral: [/^exp_idle0?1/i, /^exp_idle0?3/i],
   happy: [/^exp_smile0?[1357]/i, /^exp_smile0?[2468]/i, /^exp_bsmile/i, /kirakira/i],
   sad: [/cry0?[1-3]/i, /pale0?[1-2]/i, /sad0?[1-5]/i],
   angry: [/angry0?[1-4]/i, /upset/i],
   surprised: [/surprised0?[1-2]/i, /panic0?1/i],
   shy: [/shy0?1/i, /heart0?1/i],
-  thinking: [/serious0?[1-3]/i, /idle0?2/i, /thinking0?1/i, /question0?1/i],
+  thinking: [/^exp_serious0?[1-3]/i, /^exp_thinking0?1/i, /^exp_question0?1/i, /^exp_idle0?1/i],
   upset: [/upset0?1/i, /sad0?1/i],
   cry: [/cry0?[1-3]/i],
   panic: [/panic0?[1-2]/i, /pale0?1/i, /shadow0?1/i],
   serious: [/serious0?[1-3]/i, /shadow0?1/i],
   love: [/^exp_smile0?3/i, /heart0?1/i, /kirakira0?1/i],
-  sleepy: [/idle0?[2-3]/i, /pale0?1/i],
+  sleepy: [/^exp_idle0?2/i, /^exp_idle0?3/i, /^exp_pale0?1/i],
 };
 
 function pickGroups(scan: ModelScan, rule: ActionRule): string[] {
   const byBase = new Map<string, string[]>();
   for (const group of scan.motionGroups) {
-    const base = motionBaseName(group.name);
+    const base = motionBaseName(group.name).replace(/^mtn_/, '');
     const list = byBase.get(base) ?? [];
     list.push(group.name);
     byBase.set(base, list);
@@ -129,6 +129,29 @@ function pickExpressions(scan: ModelScan, emotion: Emotion): string[] {
     if (selected.length >= 3) break;
   }
   return selected.slice(0, 3);
+}
+
+/** Curated existing motions that are safe to play as idle variety. */
+const AMBIENT_BASE_NAMES = [
+  'look01',
+  'check01',
+  'bye01',
+  'kime01',
+  'smile01',
+  'nod02',
+  'question01',
+];
+
+function pickAmbientMotions(scan: ModelScan, used: Set<string>): string[] {
+  const selected: string[] = [];
+  for (const base of AMBIENT_BASE_NAMES) {
+    for (const group of scan.motionGroups) {
+      if (motionBaseName(group.name).replace(/^mtn_/, '') === base && !used.has(group.name)) {
+        selected.push(group.name);
+      }
+    }
+  }
+  return [...new Set(selected)].slice(0, 12);
 }
 
 export interface GenerateOptions {
@@ -191,6 +214,8 @@ export function generatePack(
   }
 
   const parameters = buildParameters(scan);
+  const usedMotions = new Set(Object.values(actions).flat());
+  const ambientMotions = pickAmbientMotions(scan, usedMotions);
   const modelPath =
     options.modelPath ?? `runtime/${scan.modelFile.split('/').pop() ?? scan.modelFile}`;
 
@@ -205,6 +230,7 @@ export function generatePack(
     scale: options.scale ?? 1,
     anchor: [0.5, 1],
     actions,
+    ambientMotions,
     expressions,
     parameters,
     hitAreas: [

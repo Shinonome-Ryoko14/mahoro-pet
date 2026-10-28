@@ -57,6 +57,20 @@ pnpm dev:desktop      # Electron + Vite (desktop session only)
   saturation against idle motions.
 - AI service: `/health` is now an alias of `/api/health` (the 404s in the Windows log are gone).
 
+## 2026-10-28 phase 1 UX / idle pass
+
+- Desktop toolbar is hidden by default; a small floating ☰ button toggles it. Skins are also
+  switchable via right-click menu or mouse wheel.
+- Idle motions now play as a non-looping sequence with 0.55s cross-fades; actions return to idle
+  automatically. Ambient `look`/`check` motions add variety without new assets.
+- Eye blink is enabled during idle; `neutral` excludes the closed-eye `exp_idle02` expression.
+- Ambient expressions reset to neutral after 6s instead of staying latched.
+- `pnpm test:ui:mock` verifies floating button, hidden toolbar, settings ×, scale IPC, context
+  menu and wheel switching with a mocked Electron bridge. Browser screenshot smoke also covers
+  context menu/wheel, eye-open idle and the idle motion sequence.
+- Full-body actions such as crouching or sitting on a chair are **phase 2**: they require new
+  authored Cubism motions/art, not code-only parameter animation.
+
 ## Known limitations
 
 - The default hash embedding is offline-friendly but semantically weak; use a real embedding

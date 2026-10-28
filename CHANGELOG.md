@@ -33,3 +33,8 @@ All notable changes to this project are documented here. The format follows
 - Ambient expressions no longer leave a persistent open "O" mouth; reactions settle to neutral.
 - Head follow no longer rolls/tilts the head unnaturally.
 - `/health` alias returns 200 for simple health probes.
+- Desktop toolbar is hidden behind a small floating button; right-click menu and mouse-wheel skin
+  switching added.
+- Idle motions are sequenced with cross-fades instead of restarting a looping motion; eye blink
+  works during idle; `neutral` no longer selects the closed-eye `exp_idle02`.
+- Unused existing motions (`look`, `check`) are exposed as `ambientMotions` idle variety.

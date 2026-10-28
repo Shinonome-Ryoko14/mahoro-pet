@@ -1064,8 +1064,7 @@
   "warnings": [
     "idle.nonLooping: idle motions have Meta.Loop=false; the runtime will loop them explicitly",
     "hitAreas.absent: model3.json has no HitAreas; pack hit boxes will be used",
-    "texture.webp: WebP textures are used; browsers and Electron are fine, native/Unity exporters need PNG",
-    "actions.talk missing; talk will fall back to idle"
+    "texture.webp: WebP textures are used; browsers and Electron are fine, native/Unity exporters need PNG"
   ],
-  "generatedAt": "2026-10-28T03:49:11.664Z"
+  "generatedAt": "2026-10-28T04:24:25.960Z"
 }

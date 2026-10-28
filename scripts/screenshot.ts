@@ -72,6 +72,26 @@ async function main(): Promise<void> {
   }
   await page.screenshot({ path: resolve(outDir, '03-tap-head.png') });
 
+  // Right-click menu.
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.45, { button: 'right' });
+  await page.waitForSelector('.context-menu', { timeout: 5_000 });
+  await page.screenshot({ path: resolve(outDir, '04-context-menu.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.context-menu', { state: 'detached', timeout: 5_000 });
+
+  // Wheel skin switching.
+  const activeBefore = await page.locator('.skin-picker button.active').innerText();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(800);
+  const activeAfter = await page.locator('.skin-picker button.active').innerText();
+  if (activeAfter === activeBefore) {
+    throw new Error(`wheel did not switch skins (${activeBefore})`);
+  }
+  await page.locator('.skin-picker button', { hasText: 'Casual Spring' }).click();
+  await page.waitForSelector('.pet-stage[data-ready="true"]', { timeout: 60_000 });
+  await page.waitForTimeout(800);
+
   // Optional full-stack chat check when the AI service is running.
   const aiText = (await page.locator('.ai-status').innerText()).toLowerCase();
   if (!aiText.includes('offline')) {
@@ -106,7 +126,7 @@ async function main(): Promise<void> {
       timeout: 60_000,
     });
     await page.waitForTimeout(2500);
-    await page.screenshot({ path: resolve(outDir, '04-winter.png') });
+    await page.screenshot({ path: resolve(outDir, '06-winter.png') });
   }
 
   const state = await page.evaluate(() => ({

@@ -82,6 +82,13 @@ Each value is an array of **motion group names** from `.model3.json`. The runtim
 one, so including `_C/_L/_R` variants produces natural variation. Missing slots degrade to
 `idle`.
 
+### Ambient motions
+
+`ambientMotions` is an optional list of existing motion groups used as occasional idle variety
+(`mtn_look01_*`, `mtn_check01_*`, etc.). The runtime plays one every few idle cycles, then returns
+to the normal idle sequence. It is not tied to a semantic slot, so adding a group does not require
+code changes.
+
 ### Standard emotions
 
 `neutral`, `happy`, `sad`, `angry`, `surprised`, `shy`, `thinking`, `upset`, `cry`, `panic`,

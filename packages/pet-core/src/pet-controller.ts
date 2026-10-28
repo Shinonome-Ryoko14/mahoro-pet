@@ -217,6 +217,7 @@ export class PetController {
     const now = performance.now();
     this.step(now, dtSeconds);
     this.model.update(dtSeconds);
+    this.model.maintainIdle(this.state);
   }
 
   render(): void {
@@ -254,6 +255,7 @@ export class PetController {
       this.accumulator = 0;
       this.step(now, step);
       this.model.update(step);
+      this.model.maintainIdle(this.state);
       this.render();
       this.frames += 1;
     }
@@ -305,6 +307,8 @@ export class PetController {
         bodyX: this.model.readParameter(this.pack.parameters.bodyX),
         mouthOpen: this.model.readParameter(this.pack.parameters.mouthOpen),
         mouthForm: this.model.readParameter(this.pack.parameters.mouthForm),
+        eyeLOpen: this.model.readParameter('ParamEyeLOpen'),
+        eyeROpen: this.model.readParameter('ParamEyeROpen'),
       },
       model: this.model.getDebugInfo(),
     };

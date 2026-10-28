@@ -33,10 +33,14 @@ describe.skipIf(!available)('real model integration', () => {
       });
       expect(pack.actions.idle?.length).toBeGreaterThan(0);
       expect(pack.expressions.happy?.length).toBeGreaterThan(0);
+      expect(pack.expressions.neutral?.some((name) => name.includes('idle02'))).toBe(false);
       expect(pack.parameters.eyeX).toBe('ParamEyeBallX');
       expect(pack.parameters.headX).toBe('ParamAngleX');
       expect(capabilities.features.eyeFollow).toBe(true);
       expect(capabilities.moc3Version).toBe(5);
+      if (name !== 'adv_live2d_mahoro_019_child_casual_spring_01') {
+        expect(pack.ambientMotions.length).toBeGreaterThan(0);
+      }
       expect(capabilities.warnings.some((warning) => warning.includes('idle.nonLooping'))).toBe(
         true,
       );

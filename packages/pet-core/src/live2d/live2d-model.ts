@@ -25,6 +25,7 @@ import type { CubismPose } from '../vendor/cubism-framework/effect/cubismpose';
 import type { CubismIdHandle } from '../vendor/cubism-framework/id/cubismid';
 import type { ICubismModelSetting } from '../vendor/cubism-framework/icubismmodelsetting';
 import type { LookPose } from '../behavior/look-controller';
+import type { BehaviorState } from '../behavior/machine';
 
 export const MOTION_PRIORITY = { idle: 1, normal: 2, force: 3 } as const;
 
@@ -127,7 +128,7 @@ export class Live2DModel {
   private motionUpdated = false;
   private currentPriority = 0;
   private currentMotionSlot: ActionSlot | null = null;
-  private lastMotionAt = new Map<ActionSlot, number>();
+  private currentMotionGroup: string | null = null;
   private lookPose: LookPose = {
     eyeX: 0,
     eyeY: 0,
@@ -330,7 +331,11 @@ export class Live2DModel {
       // CubismUserModel keeps protected state; we only need the scheduler entry.
       this.scheduler = this.scheduler ?? new CubismUpdateScheduler();
       this.scheduler.addUpdatableList(
-        new CubismEyeBlinkUpdater(() => this.motionUpdated, eyeBlink),
+        new CubismEyeBlinkUpdater(
+          () => this.motionUpdated && this.currentMotionSlot !== 'idle',
+          eyeBlink,
+          CubismUpdateOrder.CubismUpdateOrder_Expression + 50,
+        ),
       );
     }
     for (let i = 0; i < setting.getEyeBlinkParameterCount(); i += 1) {
@@ -442,6 +447,7 @@ export class Live2DModel {
     for (const list of Object.values(pack.actions)) {
       for (const group of list) groups.add(group);
     }
+    for (const group of pack.ambientMotions) groups.add(group);
     // Idle and reaction motions are the most latency-sensitive; load them first.
     const ordered = [...groups].sort((a, b) => {
       const rank = (g: string) => (g.match(/idle|tap|talk/i) ? 0 : 1);
@@ -482,10 +488,12 @@ export class Live2DModel {
     );
     if (!motion) return null;
     motion.setEffectIds(this.eyeBlinkIds, this.lipSyncIds);
-    if (this.pack?.actions.idle?.includes(group)) {
-      motion.setLoop(true);
-      motion.setLoopFadeIn(true);
-    }
+    const isIdle = this.pack?.actions.idle?.includes(group) ?? false;
+    const isAmbient = this.pack?.ambientMotions.includes(group) ?? false;
+    const fade = isIdle || isAmbient ? 0.55 : 0.28;
+    motion.setFadeInTime(fade);
+    motion.setFadeOutTime(fade);
+    motion.setLoop(false);
     this.motionCache.set(group, motion);
     return motion;
   }
@@ -499,13 +507,6 @@ export class Live2DModel {
     const numericPriority = MOTION_PRIORITY[priority];
     if (numericPriority < this.currentPriority && priority !== 'force') return false;
 
-    // Do not restart an idle motion that is still playing; let it loop.
-    const now = performance.now();
-    if (priority === 'idle' && this.currentPriority >= MOTION_PRIORITY.idle) {
-      const last = this.lastMotionAt.get(slot) ?? 0;
-      if (now - last < 4000) return false;
-    }
-
     const group = groups[Math.floor(Math.random() * groups.length)];
     if (!group) return false;
     let motion: CubismMotion | null = null;
@@ -518,7 +519,7 @@ export class Live2DModel {
     internalsOf(this.userModel)._motionManager.startMotionPriority(motion, false, numericPriority);
     this.currentPriority = numericPriority;
     this.currentMotionSlot = slot;
-    this.lastMotionAt.set(slot, now);
+    this.currentMotionGroup = group;
     return true;
   }
 
@@ -561,6 +562,7 @@ export class Live2DModel {
     } else if (this.currentPriority !== 0) {
       this.currentPriority = 0;
       this.currentMotionSlot = null;
+      this.currentMotionGroup = null;
     }
     this.scheduler?.onLateUpdate(model, dt);
     model.saveParameters();
@@ -633,10 +635,66 @@ export class Live2DModel {
     this.textures.length = 0;
     this.userModel.release();
     this.userModel = new CubismUserModel();
+    this.idleIndex = 0;
+    this.idleStarts = 0;
+    this.idleStarting = false;
+    this.idleRetryAt = 0;
+    this.currentMotionGroup = null;
     this.report = { warnings: [], parameters: [], motionGroups: [], expressions: [] };
   }
 
   private lookCalls = 0;
+  private idleIndex = 0;
+  private idleStarts = 0;
+  private idleStarting = false;
+  private idleRetryAt = 0;
+
+  /** Called by the controller each frame while the pet is idle. */
+  maintainIdle(state: BehaviorState): void {
+    if (state !== 'idle' && state !== 'follow') return;
+    if (!this.loaded || !this.pack) return;
+    const manager = internalsOf(this.userModel)._motionManager;
+    if (!manager.isFinished()) return;
+    if (this.currentPriority > MOTION_PRIORITY.idle) return;
+    if (performance.now() < this.idleRetryAt) return;
+    void this.startNextIdleMotion();
+  }
+
+  private async startNextIdleMotion(): Promise<void> {
+    if (this.idleStarting || !this.pack) return;
+    const idleGroups = this.pack.actions.idle ?? [];
+    if (idleGroups.length === 0) return;
+    this.idleStarting = true;
+    try {
+      this.idleStarts += 1;
+      const useAmbient =
+        this.idleStarts % 3 === 0 && this.pack.ambientMotions.length > 0 && Math.random() < 0.5;
+      const pool = useAmbient ? this.pack.ambientMotions : idleGroups;
+      const group = pool[this.idleIndex % pool.length];
+      this.idleIndex += 1;
+      if (!group) return;
+      const motion = await this.ensureMotionGroup(group);
+      if (!motion) return;
+      // A reaction/talk may have started while the motion was loading.
+      if (this.currentPriority > MOTION_PRIORITY.idle) return;
+      motion.setFadeInTime(0.55);
+      motion.setFadeOutTime(0.55);
+      motion.setLoop(false);
+      internalsOf(this.userModel)._motionManager.startMotionPriority(
+        motion,
+        false,
+        MOTION_PRIORITY.idle,
+      );
+      this.currentPriority = MOTION_PRIORITY.idle;
+      this.currentMotionSlot = 'idle';
+      this.currentMotionGroup = group;
+    } catch (error) {
+      this.idleRetryAt = performance.now() + 5000;
+      this.report.warnings.push(`idle motion failed to load: ${(error as Error).message}`);
+    } finally {
+      this.idleStarting = false;
+    }
+  }
 
   private applyLook(model: CubismModel): void {
     const pack = this.pack;
@@ -710,6 +768,10 @@ export class Live2DModel {
       schedulerCount: count,
       orders,
       lookCalls: this.lookCalls,
+      idleStarts: this.idleStarts,
+      motionSlot: this.currentMotionSlot,
+      motionGroup: this.currentMotionGroup,
+      currentPriority: this.currentPriority,
       loaded: this.loaded,
     };
   }

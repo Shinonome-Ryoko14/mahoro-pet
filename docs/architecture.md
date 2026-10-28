@@ -36,6 +36,9 @@ change without rewriting the core.
 3. `Live2DModel` resolves commands through the active `pack.json` and drives the official Cubism
    Web Framework 5. It also applies the smoothed look pose and lip sync.
 4. The app renders at 30fps when idle and 60fps when interacting/speaking.
+5. `Live2DModel` owns the idle choreography: non-looping idle motions cross-fade into each other,
+   with an ambient motion (`look`/`check`/…) every few cycles. This avoids restarting a looping
+   motion mid-pose, which looks like a twitch.
 
 The renderer never hard-codes model names, motion groups or parameter IDs.
 
@@ -55,6 +58,9 @@ The renderer never hard-codes model names, motion groups or parameter IDs.
 
 - **Electron first.** It gives a consistent Chromium/WebGL baseline on all three platforms. The
   `pet-core` contract stays host-agnostic, so a Tauri host can be added later.
+- **Desktop shell UX.** The Electron window keeps a small floating menu button; the full toolbar
+  is hidden until requested. Right-click opens a menu for skins/actions, and the mouse wheel over
+  the character cycles skins.
 - **Official Cubism 5 Web Framework.** The models are MOC3 v5; the official runtime is the safest
   path. Vendored sources carry `@ts-nocheck` because the upstream code is not written for our
   strict compiler settings.

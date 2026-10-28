@@ -58,6 +58,8 @@ scripts/               Import, validation, screenshot helpers
   in `pack.json`; code only knows standard slots (`idle`, `tap_head`, `happy`, `eyeX`, ...).
 - **Degrade, never crash.** Missing parameters, motions, expressions or physics are detected and
   skipped with a visible warning.
+- **Desktop-first UX.** A small floating menu button, right-click menu and wheel skin switching keep
+  the desktop pet unobtrusive.
 - **Renderer is host-agnostic.** `pet-core` does not import Electron or Tauri APIs.
 - **Assets stay out of git.** Model files, generated audio and chat data are local-only.
 - **Typed end to end.** TypeScript `strict`, zod at every boundary, Python typed with mypy/ruff.

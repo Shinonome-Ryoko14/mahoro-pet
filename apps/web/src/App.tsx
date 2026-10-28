@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { WheelEvent as ReactWheelEvent } from 'react';
 import type { Character, ChatMessage, Emotion } from '@mahoro/protocol';
 import type { BehaviorState } from '@mahoro/pet-core';
-import { Bubble, ChatPanel, PetStage, SettingsPanel, SkinPicker } from '@mahoro/pet-ui';
+import {
+  Bubble,
+  ChatPanel,
+  ContextMenu,
+  PetStage,
+  SettingsPanel,
+  SkinPicker,
+} from '@mahoro/pet-ui';
 import type { PetStageHandle } from '@mahoro/pet-ui';
 import {
   checkAiService,
@@ -44,6 +52,8 @@ export function App() {
   const [ai, setAi] = useState<ChatServiceStatus>({ online: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showChat, setShowChat] = useState(() => !window.mahoroDesktop);
+  const [toolbarOpen, setToolbarOpen] = useState(() => !window.mahoroDesktop);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [scale, setScale] = useState(1);
   const [clickThrough, setClickThrough] = useState(false);
   const [alwaysOnTop, setAlwaysOnTop] = useState(true);
@@ -59,6 +69,7 @@ export function App() {
   const bubbleTimerRef = useRef<number | null>(null);
   const sessionId = useMemo(() => `mahoro-${crypto.randomUUID()}`, []);
   const lastAppliedScale = useRef(1);
+  const wheelLockRef = useRef(0);
   const bridge = typeof window !== 'undefined' ? window.mahoroDesktop : undefined;
   const isElectron = Boolean(bridge);
 
@@ -210,7 +221,10 @@ export function App() {
         setClickThrough(event.enabled);
       }
       if (event.type === 'shortcut.stopSpeaking') stopSpeaking();
-      if (event.type === 'tray.openSettings') setSettingsOpen(true);
+      if (event.type === 'tray.openSettings') {
+        setSettingsOpen(true);
+        setToolbarOpen(true);
+      }
       if (event.type === 'tray.toggleChat') setShowChat((value) => !value);
       if (event.type === 'window.reset') setScale(1);
       if (event.type === 'tray.toggleVisibility') {
@@ -358,6 +372,25 @@ export function App() {
     ],
   );
 
+  const handlePetWheel = (event: ReactWheelEvent<HTMLElement>) => {
+    if (!character || character.skins.length < 2) return;
+    const delta = event.deltaY || event.deltaX;
+    if (!delta) return;
+    const direction = delta > 0 ? 1 : -1;
+    const now = Date.now();
+    if (now - wheelLockRef.current < 320) return;
+    wheelLockRef.current = now;
+    const index = Math.max(
+      0,
+      character.skins.findIndex((skin) => skin.id === skinId),
+    );
+    const next =
+      character.skins[(index + direction + character.skins.length) % character.skins.length];
+    if (!next) return;
+    setSkinId(next.id);
+    showToast(`Skin: ${next.displayName.replace(/^Mahoro - /, '')}`);
+  };
+
   const handleModelReady = useCallback(() => {
     setModelReady(true);
     const greeting = character?.greeting;
@@ -415,7 +448,11 @@ export function App() {
     : 'AI offline';
 
   return (
-    <div className={`app ${isElectron ? 'is-electron' : ''} ${showChat ? '' : 'chat-hidden'}`}>
+    <div
+      className={`app ${isElectron ? 'is-electron' : ''} ${showChat ? '' : 'chat-hidden'} ${
+        toolbarOpen ? 'toolbar-open' : 'toolbar-closed'
+      }`}
+    >
       <div className="wallpaper" aria-hidden="true" />
       <header className="topbar">
         <div className="brand">
@@ -452,8 +489,31 @@ export function App() {
         </div>
       </header>
 
+      {isElectron && (
+        <button
+          type="button"
+          className="floating-menu-button"
+          onClick={() => setToolbarOpen((value) => !value)}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setContextMenu({ x: event.clientX, y: event.clientY });
+          }}
+          title={toolbarOpen ? 'Hide menu' : 'Show menu'}
+          aria-label={toolbarOpen ? 'Hide menu' : 'Show menu'}
+        >
+          ☰
+        </button>
+      )}
+
       <main className="layout">
-        <section className="pet-column">
+        <section
+          className="pet-column"
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setContextMenu({ x: event.clientX, y: event.clientY });
+          }}
+          onWheel={handlePetWheel}
+        >
           <div className="bubble-slot">
             <Bubble
               text={bubble.text}
@@ -492,7 +552,7 @@ export function App() {
           )}
           {modelReady && (
             <p className="hint">
-              移动鼠标看向她 · 点头部/身体有反应 · 拖拽她会紧张 · 5 分钟不理会会睡着
+              移动鼠标看向她 · 点头部/身体有反应 · 滚轮换装 · 右键菜单 · 5 分钟不理会会睡着
             </p>
           )}
         </section>
@@ -512,6 +572,37 @@ export function App() {
       )}
 
       {toast && <div className="toast">{toast}</div>}
+
+      <ContextMenu
+        open={contextMenu !== null}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        skins={character?.skins ?? []}
+        activeSkinId={skinId}
+        showChat={showChat}
+        clickThrough={clickThrough}
+        alwaysOnTop={alwaysOnTop}
+        isElectron={isElectron}
+        onSelectSkin={(nextSkin) => {
+          setSkinId(nextSkin);
+          const skin = character?.skins.find((entry) => entry.id === nextSkin);
+          if (skin) showToast(`Skin: ${skin.displayName.replace(/^Mahoro - /, '')}`);
+        }}
+        onToggleChat={() => setShowChat((value) => !value)}
+        onOpenSettings={() => {
+          setSettingsOpen(true);
+          setToolbarOpen(true);
+        }}
+        onToggleClickThrough={() => toggleClickThrough(!clickThrough)}
+        onToggleAlwaysOnTop={() => toggleAlwaysOnTop(!alwaysOnTop)}
+        onResetWindow={() => {
+          setScale(1);
+          bridge?.send({ type: 'window.reset' });
+        }}
+        onHide={() => bridge?.send({ type: 'window.hide' })}
+        onQuit={() => bridge?.send({ type: 'app.quit' })}
+        onClose={() => setContextMenu(null)}
+      />
 
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)}>
         <section className="setting-group">

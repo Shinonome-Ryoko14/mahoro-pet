@@ -58,6 +58,7 @@ export function App() {
   const mouthTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
   const sessionId = useMemo(() => `mahoro-${crypto.randomUUID()}`, []);
+  const lastAppliedScale = useRef(1);
   const bridge = typeof window !== 'undefined' ? window.mahoroDesktop : undefined;
   const isElectron = Boolean(bridge);
 
@@ -145,6 +146,23 @@ export function App() {
     };
   }, [bridge]);
 
+  // In the desktop shell, scaling means resizing the window (not CSS transform). The pet's
+  // feet stay anchored while the window grows around it.
+  useEffect(() => {
+    if (!bridge) return;
+    if (lastAppliedScale.current === scale) return;
+    lastAppliedScale.current = scale;
+    const timer = window.setTimeout(() => {
+      bridge.send({
+        type: 'window.setSize',
+        width: Math.round(460 * scale),
+        height: Math.round(820 * scale),
+        anchor: 'bottom-center',
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [bridge, scale]);
+
   // In the desktop shell, follow the global cursor (30Hz). Falls back to the local pointer on
   // Wayland, where the bridge returns null.
   useEffect(() => {
@@ -194,6 +212,7 @@ export function App() {
       if (event.type === 'shortcut.stopSpeaking') stopSpeaking();
       if (event.type === 'tray.openSettings') setSettingsOpen(true);
       if (event.type === 'tray.toggleChat') setShowChat((value) => !value);
+      if (event.type === 'window.reset') setScale(1);
       if (event.type === 'tray.toggleVisibility') {
         bridge.send({ type: 'window.show' });
       }
@@ -450,7 +469,7 @@ export function App() {
               pack={loaded.pack}
               packBaseUrl={loaded.baseUrl}
               shaderPath={`${import.meta.env.BASE_URL}shaders/`}
-              scale={scale}
+              scale={isElectron ? 1 : scale}
               onStateChange={setState}
               onProgress={(_message, value) => setProgress(value)}
               onWarnings={setWarnings}
@@ -501,14 +520,25 @@ export function App() {
             <span>Scale</span>
             <input
               type="range"
-              min={0.6}
-              max={1.6}
+              min={isElectron ? 0.8 : 0.6}
+              max={isElectron ? 1.4 : 1.6}
               step={0.05}
               value={scale}
               onChange={(event) => setScale(Number(event.target.value))}
             />
             <output>{scale.toFixed(2)}×</output>
           </label>
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={() => {
+              setScale(1);
+              bridge?.send({ type: 'window.reset' });
+            }}
+            disabled={!isElectron}
+          >
+            Reset window position
+          </button>
           <label className="setting-row">
             <span>Always on top</span>
             <input

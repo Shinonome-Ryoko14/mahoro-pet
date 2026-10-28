@@ -36,6 +36,7 @@ def test_health_and_chat_stream(tmp_path: Path) -> None:
     with TestClient(app) as client:
         health = client.get("/api/health").json()
         assert health["status"] == "ok"
+        assert client.get("/health").json()["status"] == "ok"
         assert health["provider"] == "mock"
         assert health["rag_chunks"] > 0
 

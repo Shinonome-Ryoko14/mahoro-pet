@@ -77,11 +77,13 @@ export class LookController {
     return {
       eyeX: x,
       eyeY: y,
-      headX: x * 0.85,
-      headY: y * 0.85 + sleepDrop,
-      headZ: x * 0.18 + swayZ + sleepTilt,
-      bodyX: x * 0.45 + swayX,
-      bodyY: y * 0.25,
+      headX: x * 0.55,
+      headY: y * 0.55 + sleepDrop,
+      // Do not roll the head with horizontal cursor movement; only the subtle idle sway and
+      // sleep tilt should affect Z. This keeps mouse following readable instead of "歪头".
+      headZ: swayZ + sleepTilt,
+      bodyX: x * 0.25 + swayX,
+      bodyY: y * 0.18,
       bodyZ: 0,
       breath: 0.5 + Math.sin(t * 1.35) * 0.5,
       mouthOpen: 0,

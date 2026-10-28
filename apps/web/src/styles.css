@@ -40,6 +40,32 @@ body {
   overflow: hidden;
 }
 
+/* Electron: the OS window is transparent, so no opaque root paint at all. */
+html.electron,
+html.electron body,
+html.electron #root,
+body.electron,
+body.electron #root {
+  background: transparent !important;
+}
+
+html.electron body {
+  overflow: hidden;
+}
+
+/* Overlays must opt out of the titlebar drag region, even when they cover it. */
+.settings-backdrop,
+.settings-panel,
+.settings-panel *,
+.chat-panel,
+.chat-panel *,
+.stop-button,
+.toast,
+.pet-stage,
+.pet-canvas {
+  -webkit-app-region: no-drag;
+}
+
 button,
 input,
 textarea {
@@ -143,7 +169,7 @@ button {
 }
 
 .app.is-electron .bubble-slot {
-  top: 46px;
+  margin-top: 0;
 }
 
 .app.is-electron .speech-bubble {
@@ -321,16 +347,14 @@ button {
   padding-top: 70px;
 }
 
+/* In-flow so it stays attached to the top of the pet stage when the window resizes. */
 .bubble-slot {
-  position: absolute;
-  top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
   width: min(560px, 92%);
   display: flex;
   justify-content: center;
   pointer-events: none;
   z-index: 5;
+  flex: 0 0 auto;
 }
 
 .speech-bubble {
@@ -429,9 +453,10 @@ button {
 
 .pet-stage {
   position: relative;
-  height: min(78vh, 880px);
+  height: min(70vh, 820px);
   aspect-ratio: 2 / 3;
   max-width: 100%;
+  flex: 0 1 auto;
   transform: scale(var(--pet-scale, 1));
   transform-origin: bottom center;
   transition: transform 180ms ease;
@@ -824,6 +849,25 @@ button {
   border-radius: 10px;
   padding: 9px 12px;
   font-size: 12px;
+}
+
+.ghost-button {
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+.ghost-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.ghost-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .warning-list {

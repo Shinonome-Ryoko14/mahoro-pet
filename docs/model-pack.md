@@ -87,8 +87,8 @@ one, so including `_C/_L/_R` variants produces natural variation. Missing slots 
 `neutral`, `happy`, `sad`, `angry`, `surprised`, `shy`, `thinking`, `upset`, `cry`, `panic`,
 `serious`, `love`, `sleepy`.
 
-Each value is an array of expression **names** (without `.exp3.json`). Missing emotions fall back
-to `neutral`.
+Each value is an array of expression **names** exactly as they appear in `model3.json`
+(e.g. `exp_smile01.exp3`). Missing emotions fall back to `neutral`.
 
 ### Parameter slots
 

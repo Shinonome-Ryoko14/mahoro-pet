@@ -11,7 +11,10 @@ export const DesktopCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('window.setSize'),
     width: z.number().positive(),
     height: z.number().positive(),
+    /** Keep the bottom-center (the pet's feet) fixed while resizing. */
+    anchor: z.enum(['top-left', 'bottom-center']).optional(),
   }),
+  z.object({ type: z.literal('window.reset') }),
   z.object({ type: z.literal('window.dragBy'), dx: z.number(), dy: z.number() }),
   z.object({ type: z.literal('app.quit') }),
   z.object({ type: z.literal('app.openDataDir') }),
@@ -26,6 +29,7 @@ export const DesktopEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tray.openSettings') }),
   z.object({ type: z.literal('tray.toggleChat') }),
   z.object({ type: z.literal('shortcut.stopSpeaking') }),
+  z.object({ type: z.literal('window.reset') }),
   z.object({ type: z.literal('window.moved'), x: z.number(), y: z.number() }),
   z.object({ type: z.literal('app.willQuit') }),
 ]);

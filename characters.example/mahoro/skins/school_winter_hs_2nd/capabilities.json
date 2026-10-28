@@ -1181,5 +1181,5 @@
     "hitAreas.absent: model3.json has no HitAreas; pack hit boxes will be used",
     "texture.webp: WebP textures are used; browsers and Electron are fine, native/Unity exporters need PNG"
   ],
-  "generatedAt": "2026-10-27T16:06:13.346Z"
+  "generatedAt": "2026-10-28T03:49:11.763Z"
 }

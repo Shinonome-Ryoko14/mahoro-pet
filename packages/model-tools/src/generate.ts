@@ -59,19 +59,24 @@ const ACTION_RULES: ActionRule[] = [
   { slot: 'laugh', bases: ['smile02', 'kime01', 'smile01'], contains: ['smile02', 'kime'] },
 ];
 
+/**
+ * Expression preferences. Closed-mouth variants are listed first for ambient emotions: many of
+ * the supplied expressions set ParamMouthOpenY=1, which reads as an unnatural "O" mouth when it
+ * stays latched during idle. Strong reactions (angry/surprised/panic) may keep open mouths.
+ */
 const EMOTION_RULES: Record<Emotion, RegExp[]> = {
   neutral: [/idle0?1/i, /idle0?2/i],
-  happy: [/bsmile/i, /smile0?[1-8]/i, /kirakira/i],
-  sad: [/sad0?[1-5]/i, /cry0?1/i],
+  happy: [/^exp_smile0?[1357]/i, /^exp_smile0?[2468]/i, /^exp_bsmile/i, /kirakira/i],
+  sad: [/cry0?[1-3]/i, /pale0?[1-2]/i, /sad0?[1-5]/i],
   angry: [/angry0?[1-4]/i, /upset/i],
   surprised: [/surprised0?[1-2]/i, /panic0?1/i],
   shy: [/shy0?1/i, /heart0?1/i],
-  thinking: [/thinking0?1/i, /question0?1/i],
+  thinking: [/serious0?[1-3]/i, /idle0?2/i, /thinking0?1/i, /question0?1/i],
   upset: [/upset0?1/i, /sad0?1/i],
   cry: [/cry0?[1-3]/i],
   panic: [/panic0?[1-2]/i, /pale0?1/i, /shadow0?1/i],
   serious: [/serious0?[1-3]/i, /shadow0?1/i],
-  love: [/heart0?1/i, /kirakira0?1/i, /smile0?1/i],
+  love: [/^exp_smile0?3/i, /heart0?1/i, /kirakira0?1/i],
   sleepy: [/idle0?[2-3]/i, /pale0?1/i],
 };
 
@@ -206,7 +211,7 @@ export function generatePack(
       { id: 'head', rect: [0.2, 0.02, 0.6, 0.32] },
       { id: 'body', rect: [0.12, 0.32, 0.76, 0.66] },
     ],
-    idle: { minDelayMs: 6000, maxDelayMs: 15000, expressionChance: 0.35 },
+    idle: { minDelayMs: 6000, maxDelayMs: 15000, expressionChance: 0.22 },
     ...(options.source ? { source: options.source } : {}),
   };
 

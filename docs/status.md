@@ -40,6 +40,23 @@ pnpm dev:ai           # AI service (mock by default)
 pnpm dev:desktop      # Electron + Vite (desktop session only)
 ```
 
+## 2026-10-28 Windows feedback fixes
+
+- Transparent window: root/body paint is now transparent before first render; Electron also forces
+  `setBackgroundColor('#00000000')`.
+- Window scale: in Electron the scale slider resizes the BrowserWindow (bottom-center anchored)
+  instead of CSS-scaling outside the window; window bounds are clamped to the display, and
+  `Ctrl/Cmd+Shift+R` / tray / settings can reset position and scale.
+- Settings close button: overlays are `-webkit-app-region: no-drag`, so the titlebar drag region no
+  longer swallows the × click.
+- Speech bubble: it is now in normal flow directly above the pet stage, so resizing the window no
+  longer detaches it from the character.
+- Idle face: open-mouth expressions are suppressed outside strong reactions; reactions settle back
+  to `neutral`; idle expression chance is pack-configured (0.22).
+- Mouse follow: head roll no longer follows cursor X; head/body follow strength is reduced to avoid
+  saturation against idle motions.
+- AI service: `/health` is now an alias of `/api/health` (the 404s in the Windows log are gone).
+
 ## Known limitations
 
 - The default hash embedding is offline-friendly but semantically weak; use a real embedding
@@ -49,3 +66,5 @@ pnpm dev:desktop      # Electron + Vite (desktop session only)
 - The three models use lossy WebP textures and no `HitAreas`/`Pose`; pack boxes are used for taps.
 - The desktop shell opens with the chat panel hidden; the top-bar 💬 button toggles it.
 - Click-through makes the window ignore the mouse; use `Ctrl/Cmd+Shift+T` or the tray to turn it off.
+- Electron transparency/tray/native drag still need final visual verification on a real Windows
+  desktop; this WSL environment has no display.

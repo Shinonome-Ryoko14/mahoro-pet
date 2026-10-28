@@ -42,6 +42,9 @@ export interface BehaviorConfig {
   dragSettleMs: number;
   /** Minimum gap between two automatic idle motions. */
   idleMotionCooldownMs: number;
+  idleMinDelayMs: number;
+  idleMaxDelayMs: number;
+  idleExpressionChance: number;
   /** Per-slot cooldown. */
   actionCooldownMs: Partial<Record<ActionSlot, number>>;
   ambientEmotions: Emotion[];
@@ -54,6 +57,9 @@ export const DEFAULT_BEHAVIOR_CONFIG: BehaviorConfig = {
   reactDurationMs: 1400,
   dragSettleMs: 500,
   idleMotionCooldownMs: 2500,
+  idleMinDelayMs: 6000,
+  idleMaxDelayMs: 15000,
+  idleExpressionChance: 0.22,
   actionCooldownMs: {
     tap_head: 1500,
     tap_body: 1500,
@@ -104,6 +110,7 @@ export class BehaviorMachine {
   private readonly lastActionAt = new Map<ActionSlot, number>();
   private mouthOpen = 0;
   private lastPointer: { x: number; y: number } | null = null;
+  private expressionResetAt = Infinity;
 
   constructor(
     options: { config?: Partial<BehaviorConfig>; random?: RandomSource; now?: number } = {},
@@ -152,6 +159,7 @@ export class BehaviorMachine {
             commands,
           );
           this.reactUntil = now + this.config.reactDurationMs;
+          this.expressionResetAt = this.reactUntil + 700;
           break;
         }
         case 'dragStart': {
@@ -160,6 +168,7 @@ export class BehaviorMachine {
           this.dragging = true;
           this.playAction('drag', 'force', now, commands);
           this.emitExpression('surprised', 0.9, commands);
+          this.expressionResetAt = now + this.config.dragSettleMs + 1200;
           break;
         }
         case 'dragMove': {
@@ -172,6 +181,7 @@ export class BehaviorMachine {
           activity = true;
           this.dragging = false;
           this.dragUntil = now + this.config.dragSettleMs;
+          this.expressionResetAt = this.dragUntil + 1200;
           break;
         }
         case 'speechStart': {
@@ -203,6 +213,7 @@ export class BehaviorMachine {
             event.intensity * this.config.intensityScale,
             commands,
           );
+          this.expressionResetAt = now + 4000;
           const slot = GESTURE_TO_SLOT[event.gesture];
           if (slot) this.playAction(slot, 'normal', now, commands);
           break;
@@ -230,6 +241,11 @@ export class BehaviorMachine {
       commands.push({ type: 'state', state: nextState });
     }
 
+    if (now >= this.expressionResetAt && this.state !== 'react' && this.state !== 'talk') {
+      this.emitExpression('neutral', 0.5, commands);
+      this.expressionResetAt = Infinity;
+    }
+
     if (this.state === 'sleep' && this.sleepingSince === null) {
       this.sleepingSince = now;
       this.playAction('sleep', 'normal', now, commands);
@@ -244,7 +260,7 @@ export class BehaviorMachine {
         this.playAction('idle', 'idle', now, commands);
         this.lastIdleMotionAt = now;
         this.nextIdleAt = now + this.randomIdleDelay();
-        if (this.random() < 0.35) {
+        if (this.random() < this.config.idleExpressionChance) {
           const emotion = this.pickAmbientEmotion();
           this.emitExpression(emotion, 0.45, commands);
         }
@@ -281,6 +297,7 @@ export class BehaviorMachine {
     this.lastActivityAt = now;
     this.playAction('wake', 'normal', now, commands);
     this.emitExpression('surprised', 0.5, commands);
+    this.expressionResetAt = now + 2000;
   }
 
   private playAction(
@@ -320,8 +337,7 @@ export class BehaviorMachine {
   }
 
   private randomIdleDelay(): number {
-    const min = 6000;
-    const max = 15000;
-    return min + this.random() * (max - min);
+    const { idleMinDelayMs, idleMaxDelayMs } = this.config;
+    return idleMinDelayMs + this.random() * Math.max(0, idleMaxDelayMs - idleMinDelayMs);
   }
 }

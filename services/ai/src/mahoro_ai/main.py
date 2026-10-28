@@ -78,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/health", response_model=HealthResponse)
+    @app.get("/health", response_model=HealthResponse, include_in_schema=False)
     async def health(request: Request) -> HealthResponse:
         return await service(request).health()
 

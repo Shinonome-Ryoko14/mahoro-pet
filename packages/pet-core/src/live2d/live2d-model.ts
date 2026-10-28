@@ -49,6 +49,9 @@ export interface Live2DLoadReport {
 
 const HEAD_HIT_FALLBACK = 0.32;
 
+/** These reactions may keep the expression's open mouth; everything else is closed when idle. */
+const EXPRESSIVE_MOUTH_EMOTIONS = new Set<Emotion>(['surprised', 'angry', 'cry', 'panic']);
+
 interface UserModelInternals {
   _motionManager: CubismMotionManager;
   _expressionManager?: CubismExpressionMotionManager;
@@ -653,9 +656,14 @@ export class Live2DModel {
 
   private applyMouth(model: CubismModel): void {
     const pack = this.pack;
-    if (!pack || this.mouthOpen <= 0.001) return;
+    if (!pack) return;
     const id = pack.parameters.mouthOpen;
     if (!id) return;
+    // Many of the supplied expressions set ParamMouthOpenY=1 (a wide "O" mouth). Keep that for
+    // short, strong reactions, but close the mouth for ambient/idle expressions so the character
+    // does not sit around with an unnatural open mouth. Speaking still overrides everything.
+    const allowExpressionMouth = EXPRESSIVE_MOUTH_EMOTIONS.has(this.currentEmotion);
+    if (this.mouthOpen <= 0.001 && allowExpressionMouth) return;
     const handle = CubismFramework.getIdManager().getId(id);
     if (model.getParameterIndex(handle) >= model.getParameterCount()) return;
     model.setParameterValueById(handle, this.mouthOpen);

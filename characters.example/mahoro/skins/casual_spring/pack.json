@@ -56,17 +56,17 @@
   },
   "expressions": {
     "neutral": ["exp_idle01.exp3", "exp_idle02.exp3"],
-    "happy": ["exp_bsmile01.exp3", "exp_bsmile02.exp3", "exp_smile01.exp3"],
-    "sad": ["exp_sad01.exp3", "exp_sad02.exp3", "exp_sad03.exp3"],
+    "happy": ["exp_smile01.exp3", "exp_smile03.exp3", "exp_smile05.exp3"],
+    "sad": ["exp_cry01.exp3", "exp_cry02.exp3", "exp_cry03.exp3"],
     "angry": ["exp_angry01.exp3", "exp_angry02.exp3", "exp_angry03.exp3"],
     "surprised": ["exp_surprised01.exp3", "exp_surprised02.exp3", "exp_panic01.exp3"],
     "shy": ["exp_shy01.exp3", "exp_heart01.exp3"],
-    "thinking": ["exp_thinking01.exp3", "exp_question01.exp3"],
+    "thinking": ["exp_serious01.exp3", "exp_serious02.exp3", "exp_serious03.exp3"],
     "upset": ["exp_upset01.exp3", "exp_sad01.exp3"],
     "cry": ["exp_cry01.exp3", "exp_cry02.exp3", "exp_cry03.exp3"],
     "panic": ["exp_panic01.exp3", "exp_panic02.exp3", "exp_pale01.exp3"],
     "serious": ["exp_serious01.exp3", "exp_serious02.exp3", "exp_serious03.exp3"],
-    "love": ["exp_heart01.exp3", "exp_kirakira01.exp3", "exp_bsmile01.exp3"],
+    "love": ["exp_smile03.exp3", "exp_heart01.exp3", "exp_kirakira01.exp3"],
     "sleepy": ["exp_idle02.exp3", "exp_idle03.exp3", "exp_pale01.exp3"]
   },
   "parameters": {
@@ -95,7 +95,7 @@
   "idle": {
     "minDelayMs": 6000,
     "maxDelayMs": 15000,
-    "expressionChance": 0.35
+    "expressionChance": 0.22
   },
   "source": "Local fan-made Live2D model; personal use only."
 }

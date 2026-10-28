@@ -25,3 +25,11 @@ All notable changes to this project are documented here. The format follows
 
 - Idle motions are looped by the runtime, so the `Loop: false` metadata in the original models no
   longer causes the character to freeze.
+- Electron window is genuinely transparent (transparent root paint + `setBackgroundColor`).
+- Window scale resizes the BrowserWindow with bottom-center anchoring; bounds are clamped and a
+  reset action/shortcut recovers off-screen windows.
+- Settings close button works while overlapping the titlebar drag region.
+- Speech bubble stays attached to the pet stage when the window is resized.
+- Ambient expressions no longer leave a persistent open "O" mouth; reactions settle to neutral.
+- Head follow no longer rolls/tilts the head unnaturally.
+- `/health` alias returns 200 for simple health probes.

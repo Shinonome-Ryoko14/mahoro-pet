@@ -43,6 +43,7 @@ let isQuitting = false;
 let clickThrough = false;
 let alwaysOnTop = true;
 let saveTimer: NodeJS.Timeout | null = null;
+let clampTimer: NodeJS.Timeout | null = null;
 
 function settingsPath(): string {
   return join(app.getPath('userData'), 'settings.json');
@@ -76,9 +77,9 @@ function clampToDisplay(bounds: Rectangle): Rectangle {
   return { x, y, width, height };
 }
 
-function defaultBounds(): Rectangle {
-  const area = screen.getPrimaryDisplay().workArea;
-  const width = 460;
+function defaultBounds(display = screen.getPrimaryDisplay()): Rectangle {
+  const area = display.workArea;
+  const width = Math.min(460, area.width - 40);
   const height = Math.min(820, area.height - 40);
   return {
     x: area.x + area.width - width - 24,
@@ -111,6 +112,7 @@ function rebuildTrayMenu(): void {
       checked: alwaysOnTop,
       click: (item) => setAlwaysOnTop(item.checked),
     },
+    { label: 'Reset window position', click: () => resetWindow() },
     { type: 'separator' },
     { label: 'Open settings…', click: () => emit({ type: 'tray.openSettings' }) },
     { label: 'Open chat', click: () => emit({ type: 'tray.toggleChat' }) },
@@ -180,6 +182,45 @@ function toggleVisibility(): void {
   rebuildTrayMenu();
 }
 
+function resetWindow(): void {
+  if (!mainWindow) return;
+  // Recovery action: always make the window interactive again.
+  setClickThrough(false);
+  const display = screen.getDisplayMatching(mainWindow.getBounds());
+  const bounds = clampToDisplay(defaultBounds(display));
+  mainWindow.setBounds(bounds);
+  mainWindow.show();
+  mainWindow.focus();
+  writeState({ bounds });
+  rebuildTrayMenu();
+  emit({ type: 'window.reset' });
+}
+
+function resizeWindow(
+  width: number,
+  height: number,
+  anchor: 'top-left' | 'bottom-center' = 'top-left',
+): void {
+  if (!mainWindow) return;
+  const current = mainWindow.getBounds();
+  const targetWidth = Math.round(width);
+  const targetHeight = Math.round(height);
+  let x = current.x;
+  let y = current.y;
+  if (anchor === 'bottom-center') {
+    x = current.x + Math.round((current.width - targetWidth) / 2);
+    y = current.y + (current.height - targetHeight);
+  }
+  const next = clampToDisplay({
+    x,
+    y,
+    width: targetWidth,
+    height: targetHeight,
+  });
+  mainWindow.setBounds(next);
+  writeState({ bounds: next });
+}
+
 function scheduleSaveBounds(): void {
   if (!mainWindow) return;
   if (saveTimer) clearTimeout(saveTimer);
@@ -187,6 +228,15 @@ function scheduleSaveBounds(): void {
     if (!mainWindow) return;
     writeState({ bounds: mainWindow.getBounds() });
   }, 350);
+}
+
+function scheduleClampBounds(): void {
+  if (!mainWindow) return;
+  if (clampTimer) clearTimeout(clampTimer);
+  clampTimer = setTimeout(() => {
+    if (!mainWindow) return;
+    mainWindow.setBounds(clampToDisplay(mainWindow.getBounds()));
+  }, 220);
 }
 
 async function loadRenderer(win: BrowserWindow): Promise<void> {
@@ -285,6 +335,7 @@ function createWindow(): void {
   });
   mainWindow = win;
   win.setMenu(null);
+  win.setBackgroundColor('#00000000');
   win.setAlwaysOnTop(alwaysOnTop, 'screen-saver');
   if (process.platform === 'darwin') {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -297,8 +348,14 @@ function createWindow(): void {
       win.webContents.openDevTools({ mode: 'detach' });
   });
 
-  win.on('moved', scheduleSaveBounds);
-  win.on('resized', scheduleSaveBounds);
+  win.on('moved', () => {
+    scheduleSaveBounds();
+    scheduleClampBounds();
+  });
+  win.on('resized', () => {
+    scheduleSaveBounds();
+    scheduleClampBounds();
+  });
   win.on('hide', rebuildTrayMenu);
   win.on('show', rebuildTrayMenu);
   win.on('close', (event) => {
@@ -350,15 +407,20 @@ function registerIpc(): void {
         setAlwaysOnTop(command.enabled);
         break;
       case 'window.setSize':
-        mainWindow?.setSize(Math.round(command.width), Math.round(command.height));
+        resizeWindow(command.width, command.height, command.anchor ?? 'top-left');
+        break;
+      case 'window.reset':
+        resetWindow();
         break;
       case 'window.dragBy': {
         if (!mainWindow) break;
         const bounds = mainWindow.getBounds();
-        mainWindow.setPosition(
-          Math.round(bounds.x + command.dx),
-          Math.round(bounds.y + command.dy),
-        );
+        const next = clampToDisplay({
+          ...bounds,
+          x: Math.round(bounds.x + command.dx),
+          y: Math.round(bounds.y + command.dy),
+        });
+        mainWindow.setPosition(next.x, next.y);
         break;
       }
       case 'app.openDataDir':
@@ -441,6 +503,7 @@ if (!gotLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     if (saveTimer) clearTimeout(saveTimer);
+    if (clampTimer) clearTimeout(clampTimer);
     if (mainWindow) writeState({ bounds: mainWindow.getBounds() });
   });
 

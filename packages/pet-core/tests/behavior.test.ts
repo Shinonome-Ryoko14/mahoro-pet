@@ -38,6 +38,19 @@ describe('BehaviorMachine', () => {
     expect(repeat.commands.some((command) => command.type === 'motion')).toBe(false);
   });
 
+  it('returns to a neutral expression after a reaction', () => {
+    const machine = new BehaviorMachine({ now: 0, random: () => 0.5 });
+    const reaction = tick(machine, 1000, [{ type: 'tap', area: 'head' }]);
+    expect(reaction.commands.some((command) => command.type === 'expression')).toBe(true);
+    tick(machine, 2500);
+    const settled = tick(machine, 3200);
+    expect(
+      settled.commands.some(
+        (command) => command.type === 'expression' && command.emotion === 'neutral',
+      ),
+    ).toBe(true);
+  });
+
   it('enters drag state and holds it through the settle window', () => {
     const machine = new BehaviorMachine({ now: 0 });
     const dragged = tick(machine, 500, [{ type: 'dragStart' }]);
@@ -120,7 +133,7 @@ describe('LookController', () => {
     expect(first).toBeLessThan(0.99);
     for (let i = 0; i < 60; i += 1) look.update(1 / 60);
     expect(look.getPose().eyeX).toBeGreaterThan(0.95);
-    expect(look.getPose().headX).toBeGreaterThan(0.7);
+    expect(look.getPose().headX).toBeGreaterThan(0.5);
   });
 
   it('recenters when the pointer leaves', () => {
@@ -131,6 +144,14 @@ describe('LookController', () => {
     for (let i = 0; i < 120; i += 1) look.update(1 / 60);
     expect(Math.abs(look.getPose().eyeX)).toBeLessThan(0.02);
     expect(Math.abs(look.getPose().eyeY)).toBeLessThan(0.02);
+  });
+
+  it('does not roll the head with horizontal pointer movement', () => {
+    const look = new LookController({ sway: false, lambda: 30 });
+    look.setPointer(1, 0);
+    for (let i = 0; i < 60; i += 1) look.update(1 / 60);
+    expect(Math.abs(look.getPose().headZ)).toBeLessThan(0.001);
+    expect(look.getPose().headX).toBeGreaterThan(0.5);
   });
 
   it('droops the head while sleeping', () => {

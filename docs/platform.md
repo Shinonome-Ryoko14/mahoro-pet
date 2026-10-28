@@ -18,11 +18,16 @@ UI only follows the pointer while it is over the pet canvas.
 
 - Frameless, transparent, always-on-top window; skips the taskbar.
 - Position remembered in `userData/settings.json` and clamped to the nearest display.
+- In Electron the scale slider resizes the window (bottom-center anchored) instead of CSS-scaling
+  content outside the window; the window is clamped to the current display work area.
+- The speech bubble is laid out directly above the pet stage, so it stays attached when the window
+  is resized.
 - Tray menu: show/hide, click-through, always-on-top, open settings/chat, stop speaking, quit.
 - Global shortcuts:
   - `Ctrl/Cmd+Shift+M` show/hide
   - `Ctrl/Cmd+Shift+T` click-through
   - `Ctrl/Cmd+Shift+S` stop speaking
+  - `Ctrl/Cmd+Shift+R` reset window position/scale
   - `Ctrl/Cmd+Shift+Q` quit
 - Single instance; a second launch focuses the existing window.
 - Closing the window hides it to the tray; quit from the tray/shortcut.

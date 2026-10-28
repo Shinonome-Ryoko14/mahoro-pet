@@ -57,7 +57,14 @@ export class PetController {
     this.options = options;
     this.pack = options.pack;
     this.model = new Live2DModel(options.canvas);
-    this.machine = new BehaviorMachine({ random: options.random });
+    this.machine = new BehaviorMachine({
+      random: options.random,
+      config: {
+        idleMinDelayMs: this.pack.idle.minDelayMs,
+        idleMaxDelayMs: this.pack.idle.maxDelayMs,
+        idleExpressionChance: this.pack.idle.expressionChance,
+      },
+    });
     this.look = new LookController();
   }
 

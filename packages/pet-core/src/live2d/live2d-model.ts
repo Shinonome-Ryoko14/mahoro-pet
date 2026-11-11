@@ -1,4 +1,6 @@
 import type { ActionSlot, Emotion, Pack } from '@mahoro/protocol';
+import { damp } from '@mahoro/protocol';
+import { resolveExpressionWeight } from '../behavior/expression.js';
 import { CubismFramework, LogLevel } from '../vendor/cubism-framework/live2dcubismframework';
 import { CubismModelSettingJson } from '../vendor/cubism-framework/cubismmodelsettingjson';
 import { CubismUserModel } from '../vendor/cubism-framework/model/cubismusermodel';
@@ -15,10 +17,10 @@ import {
   ICubismUpdater,
   CubismUpdateOrder,
 } from '../vendor/cubism-framework/motion/icubismupdater';
-import type { ACubismMotion } from '../vendor/cubism-framework/motion/acubismmotion';
 import { ACubismMotion as ACubismMotionClass } from '../vendor/cubism-framework/motion/acubismmotion';
 import type { CubismMotion } from '../vendor/cubism-framework/motion/cubismmotion';
 import type { CubismMotionManager } from '../vendor/cubism-framework/motion/cubismmotionmanager';
+import type { CubismExpressionMotion } from '../vendor/cubism-framework/motion/cubismexpressionmotion';
 import type { CubismExpressionMotionManager } from '../vendor/cubism-framework/motion/cubismexpressionmotionmanager';
 import type { CubismPhysics } from '../vendor/cubism-framework/physics/cubismphysics';
 import type { CubismPose } from '../vendor/cubism-framework/effect/cubismpose';
@@ -121,7 +123,7 @@ export class Live2DModel {
   };
   private readonly textures: WebGLTexture[] = [];
   private readonly motionCache = new Map<string, CubismMotion>();
-  private readonly expressionCache = new Map<string, ACubismMotion>();
+  private readonly expressionCache = new Map<string, CubismExpressionMotion>();
   private readonly eyeBlinkIds: CubismIdHandle[] = [];
   private readonly lipSyncIds: CubismIdHandle[] = [];
   private scheduler: CubismUpdateScheduler | null = null;
@@ -144,6 +146,10 @@ export class Live2DModel {
   };
   private mouthOpen = 0;
   private currentEmotion: Emotion = 'neutral';
+  private expressionParameterIds: CubismIdHandle[] = [];
+  private readonly expressionBase = new Map<number, number>();
+  private expressionTargetWeight = 0;
+  private expressionAppliedWeight = 0;
   private loaded = false;
   private shaderReadyAt = 0;
 
@@ -275,7 +281,7 @@ export class Live2DModel {
           name,
         );
         if (expression) {
-          this.expressionCache.set(name, expression);
+          this.expressionCache.set(name, expression as CubismExpressionMotion);
           this.report.expressions.push(name);
         }
       } catch {
@@ -365,6 +371,20 @@ export class Live2DModel {
     if (internals._pose) {
       scheduler.addUpdatableList(new CubismPoseUpdater(internals._pose));
     }
+
+    // Expression intensity: capture the parameter values before the expression manager runs,
+    // then blend the expression's result back towards that base by the requested weight. This
+    // works for all three blend modes without patching the vendored Cubism framework.
+    scheduler.addUpdatableList(
+      new CustomUpdater(CubismUpdateOrder.CubismUpdateOrder_Expression - 1, (model) =>
+        this.captureExpressionBase(model),
+      ),
+    );
+    scheduler.addUpdatableList(
+      new CustomUpdater(CubismUpdateOrder.CubismUpdateOrder_Expression + 1, (model, dt) =>
+        this.blendExpression(model, dt),
+      ),
+    );
 
     // Look/mouth deltas are added after expressions and before physics, matching the sample's
     // drag (400) and lip-sync (700) orders. Look is additive so motion curves remain visible.
@@ -523,7 +543,7 @@ export class Live2DModel {
     return true;
   }
 
-  /** Apply a facial expression, weighted by intensity through fade time. */
+  /** Apply a facial expression, blending its parameters by the requested intensity. */
   setExpression(emotion: Emotion, intensity = 0.7): boolean {
     const pack = this.pack;
     const manager = internalsOf(this.userModel)._expressionManager;
@@ -534,10 +554,45 @@ export class Live2DModel {
     if (!name) return false;
     const motion = this.expressionCache.get(name);
     if (!motion) return false;
-    motion.setFadeInTime(0.12 + (1 - intensity) * 0.35);
+    this.expressionParameterIds = motion
+      .getExpressionParameters()
+      .map((parameter) => parameter.parameterId);
+    this.expressionTargetWeight = resolveExpressionWeight(emotion, intensity);
+    motion.setFadeInTime(0.12 + (1 - intensity) * 0.2);
     manager.startMotion(motion, false);
     this.currentEmotion = emotion;
     return true;
+  }
+
+  /** Snapshot the parameters touched by the current expression before it is applied. */
+  private captureExpressionBase(model: CubismModel): void {
+    this.expressionBase.clear();
+    if (this.expressionParameterIds.length === 0) return;
+    const count = model.getParameterCount();
+    for (const id of this.expressionParameterIds) {
+      const index = model.getParameterIndex(id);
+      if (index < 0 || index >= count) continue;
+      this.expressionBase.set(index, model.getParameterValueByIndex(index));
+    }
+  }
+
+  /**
+   * Pull the post-expression values back towards the captured base by the target intensity.
+   * The weight is smoothed so changing intensity does not pop.
+   */
+  private blendExpression(model: CubismModel, dtSeconds: number): void {
+    if (this.expressionBase.size === 0 || this.expressionTargetWeight <= 0) return;
+    this.expressionAppliedWeight = damp(
+      this.expressionAppliedWeight,
+      this.expressionTargetWeight,
+      14,
+      dtSeconds,
+    );
+    if (this.expressionAppliedWeight >= 0.999) return;
+    for (const [index, base] of this.expressionBase) {
+      const current = model.getParameterValueByIndex(index);
+      model.setParameterValueByIndex(index, base + (current - base) * this.expressionAppliedWeight);
+    }
   }
 
   setLook(pose: LookPose): void {
@@ -631,6 +686,10 @@ export class Live2DModel {
     this.motionCache.clear();
     for (const expression of this.expressionCache.values()) ACubismMotionClass.delete(expression);
     this.expressionCache.clear();
+    this.expressionParameterIds = [];
+    this.expressionBase.clear();
+    this.expressionTargetWeight = 0;
+    this.expressionAppliedWeight = 0;
     for (const texture of this.textures) this.gl.deleteTexture(texture);
     this.textures.length = 0;
     this.userModel.release();

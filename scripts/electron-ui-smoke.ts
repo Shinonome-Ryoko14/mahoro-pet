@@ -99,6 +99,29 @@ async function main(): Promise<void> {
   const label2 = await page.locator('.pet-canvas').getAttribute('aria-label');
   if (label2 === label) throw new Error('wheel did not switch skin');
 
+  // Reload: the last skin and the 1.2× scale must be restored from the web storage cache, and
+  // restoring the scale must not send another resize command on startup.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.pet-stage[data-ready="true"]', { timeout: 60_000 });
+  await page.waitForTimeout(500);
+  const restoredLabel = await page.locator('.pet-canvas').getAttribute('aria-label');
+  if (restoredLabel !== label2) throw new Error(`skin was not persisted: ${restoredLabel}`);
+  const startupCommands = (await page.evaluate(
+    () => (window as unknown as { __cmds: unknown[] }).__cmds,
+  )) as { type?: string }[];
+  if (startupCommands.some((command) => command.type === 'window.setSize')) {
+    throw new Error('startup restore should not resize the window again');
+  }
+
+  await page.locator('.floating-menu-button').click();
+  await page.waitForTimeout(150);
+  await page.locator('.topbar .icon-button').last().click();
+  await page.waitForSelector('.settings-panel');
+  const restoredScale = Number(await page.locator('input[type="range"]').inputValue());
+  if (Math.abs(restoredScale - 1.2) > 0.001) {
+    throw new Error(`scale was not persisted: ${restoredScale}`);
+  }
+
   if (pageErrors.length > 0) throw new Error(`page errors: ${pageErrors.join('; ')}`);
   console.info('electron UI mock smoke: OK');
   await browser.close();

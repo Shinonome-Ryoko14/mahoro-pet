@@ -32,7 +32,9 @@ export class LookController {
   private pointer: { x: number; y: number } | null = null;
   private current = { x: 0, y: 0 };
   private elapsed = 0;
+  private breathPhase = 0;
   private sleeping = false;
+  private sleepFactor = 0;
   private readonly deadzone: number;
   private readonly lambda: number;
   private readonly sway: boolean;
@@ -57,10 +59,13 @@ export class LookController {
 
   update(dtSeconds: number): void {
     this.elapsed += dtSeconds;
+    this.sleepFactor = damp(this.sleepFactor, this.sleeping ? 1 : 0, 4, dtSeconds);
+    // Breathing slows gradually while asleep instead of jumping to a new phase.
+    this.breathPhase += dtSeconds * (1.35 - 0.5 * this.sleepFactor);
     const target = this.pointer;
     const targetX = target ? applyDeadzone(target.x, this.deadzone) : 0;
     const targetY = target ? applyDeadzone(target.y, this.deadzone) : 0;
-    const lambda = this.sleeping ? 2.5 : this.lambda;
+    const lambda = this.lambda - (this.lambda - 2.5) * this.sleepFactor;
     this.current.x = damp(this.current.x, targetX, lambda, dtSeconds);
     this.current.y = damp(this.current.y, targetY, lambda, dtSeconds);
   }
@@ -69,10 +74,12 @@ export class LookController {
     const x = this.current.x;
     const y = this.current.y;
     const t = this.elapsed;
-    const swayZ = this.sway ? Math.sin(t * 0.45) * 0.035 : 0;
-    const swayX = this.sway ? Math.sin(t * 0.31 + 1.2) * 0.02 : 0;
-    const sleepDrop = this.sleeping ? -0.45 : 0;
-    const sleepTilt = this.sleeping ? 0.12 : 0;
+    const sleepFactor = this.sleepFactor;
+    const swayScale = 1 - 0.65 * sleepFactor;
+    const swayZ = this.sway ? Math.sin(t * 0.45) * 0.035 * swayScale : 0;
+    const swayX = this.sway ? Math.sin(t * 0.31 + 1.2) * 0.02 * swayScale : 0;
+    const sleepDrop = this.sleeping ? -0.45 * sleepFactor : 0;
+    const sleepTilt = this.sleeping ? 0.12 * sleepFactor : 0;
 
     return {
       eyeX: x,
@@ -85,7 +92,7 @@ export class LookController {
       bodyX: x * 0.25 + swayX,
       bodyY: y * 0.18,
       bodyZ: 0,
-      breath: 0.5 + Math.sin(t * 1.35) * 0.5,
+      breath: 0.5 + Math.sin(this.breathPhase) * 0.5,
       mouthOpen: 0,
       mouthForm: 0,
     };

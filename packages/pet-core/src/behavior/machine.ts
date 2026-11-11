@@ -245,7 +245,7 @@ export class BehaviorMachine {
     if (this.state === 'sleep' && this.sleepingSince === null) {
       this.sleepingSince = now;
       this.playAction('sleep', 'normal', now, commands);
-      this.emitExpression('sleepy', 0.7, commands);
+      this.emitExpression('sleepy', 1, commands);
     }
 
     if (this.state === 'idle' || this.state === 'follow') {
@@ -288,8 +288,10 @@ export class BehaviorMachine {
     this.sleepingSince = null;
     this.lastActivityAt = now;
     this.playAction('wake', 'normal', now, commands);
-    this.emitExpression('surprised', 0.5, commands);
-    this.expressionResetAt = now + 2000;
+    // Wake up quietly: tap/drag/speech events that triggered the wake emit their own expression
+    // immediately after this, so do not force a surprised face here.
+    this.emitExpression('neutral', 1, commands);
+    this.expressionResetAt = now + 1200;
   }
 
   private playAction(

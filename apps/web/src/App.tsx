@@ -18,6 +18,15 @@ import {
   type ChatServiceStatus,
 } from './api/ai-client.js';
 import { loadCharacter, loadPack, type LoadedPack } from './lib/character.js';
+import {
+  clampScale,
+  DESKTOP_SCALE_RANGE,
+  readStoredScale,
+  readStoredSkin,
+  WEB_SCALE_RANGE,
+  writeStoredScale,
+  writeStoredSkin,
+} from './lib/preferences.js';
 
 const AI_POLL_MS = 30_000;
 
@@ -37,6 +46,10 @@ function loadStoredMessages(characterId: string): ChatMessage[] {
 }
 
 export function App() {
+  const bridge = typeof window !== 'undefined' ? window.mahoroDesktop : undefined;
+  const isElectron = Boolean(bridge);
+  const scaleRange = isElectron ? DESKTOP_SCALE_RANGE : WEB_SCALE_RANGE;
+
   const [character, setCharacter] = useState<Character | null>(null);
   const [skinId, setSkinId] = useState<string>('');
   const [loaded, setLoaded] = useState<LoadedPack | null>(null);
@@ -54,7 +67,8 @@ export function App() {
   const [showChat, setShowChat] = useState(() => !window.mahoroDesktop);
   const [toolbarOpen, setToolbarOpen] = useState(() => !window.mahoroDesktop);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
-  const [scale, setScale] = useState(1);
+  const [scale, setScale] = useState(() => readStoredScale(localStorage, scaleRange));
+  const [preferencesHydrated, setPreferencesHydrated] = useState(() => !bridge);
   const [clickThrough, setClickThrough] = useState(false);
   const [alwaysOnTop, setAlwaysOnTop] = useState(true);
   const [debug, setDebug] = useState(false);
@@ -68,10 +82,8 @@ export function App() {
   const mouthTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
   const sessionId = useMemo(() => `mahoro-${crypto.randomUUID()}`, []);
-  const lastAppliedScale = useRef(1);
+  const lastAppliedScale = useRef(scale);
   const wheelLockRef = useRef(0);
-  const bridge = typeof window !== 'undefined' ? window.mahoroDesktop : undefined;
-  const isElectron = Boolean(bridge);
 
   // Load the character manifest once.
   useEffect(() => {
@@ -80,7 +92,7 @@ export function App() {
       .then((manifest) => {
         if (cancelled) return;
         setCharacter(manifest);
-        const saved = localStorage.getItem('mahoro.skin');
+        const saved = readStoredSkin(localStorage, manifest.id);
         const exists = manifest.skins.some((skin) => skin.id === saved);
         const fallback = manifest.skins.find((skin) => skin.default) ?? manifest.skins[0];
         setSkinId(exists && saved ? saved : (fallback?.id ?? ''));
@@ -137,21 +149,41 @@ export function App() {
   }, [character, messages]);
 
   useEffect(() => {
-    if (skinId) localStorage.setItem('mahoro.skin', skinId);
-  }, [skinId]);
+    if (character && skinId) writeStoredSkin(localStorage, character.id, skinId);
+  }, [character, skinId]);
 
-  // Sync window flags saved by the main process.
+  // Persist the UI scale for both the browser preview and the desktop shell. Wait until the
+  // desktop settings have been read, otherwise the initial value could overwrite the saved one.
+  useEffect(() => {
+    if (!preferencesHydrated) return;
+    writeStoredScale(localStorage, scale, scaleRange);
+    void bridge?.saveSetting('scale', scale);
+  }, [bridge, preferencesHydrated, scale, scaleRange]);
+
+  // Sync window flags and the saved scale from the desktop main process. Restoring the scale
+  // updates `lastAppliedScale` first so the window is not resized again on startup.
   useEffect(() => {
     if (!bridge) return;
     let cancelled = false;
     void Promise.all([
       bridge.loadSetting<boolean>('clickThrough'),
       bridge.loadSetting<boolean>('alwaysOnTop'),
-    ]).then(([savedClickThrough, savedAlwaysOnTop]) => {
-      if (cancelled) return;
-      if (typeof savedClickThrough === 'boolean') setClickThrough(savedClickThrough);
-      if (typeof savedAlwaysOnTop === 'boolean') setAlwaysOnTop(savedAlwaysOnTop);
-    });
+      bridge.loadSetting<number>('scale'),
+    ])
+      .then(([savedClickThrough, savedAlwaysOnTop, savedScale]) => {
+        if (cancelled) return;
+        if (typeof savedClickThrough === 'boolean') setClickThrough(savedClickThrough);
+        if (typeof savedAlwaysOnTop === 'boolean') setAlwaysOnTop(savedAlwaysOnTop);
+        if (typeof savedScale === 'number' && Number.isFinite(savedScale)) {
+          const restored = clampScale(savedScale, DESKTOP_SCALE_RANGE);
+          lastAppliedScale.current = restored;
+          setScale(restored);
+        }
+        setPreferencesHydrated(true);
+      })
+      .catch(() => {
+        if (!cancelled) setPreferencesHydrated(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -611,8 +643,8 @@ export function App() {
             <span>Scale</span>
             <input
               type="range"
-              min={isElectron ? 0.8 : 0.6}
-              max={isElectron ? 1.4 : 1.6}
+              min={scaleRange.min}
+              max={scaleRange.max}
               step={0.05}
               value={scale}
               onChange={(event) => setScale(Number(event.target.value))}

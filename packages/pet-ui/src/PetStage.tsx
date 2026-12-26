@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { Emotion, Gesture, Pack } from '@mahoro/protocol';
-import type { BehaviorState, LookPose } from '@mahoro/pet-core';
+import type { BehaviorState, LookPose, Live2DModel } from '@mahoro/pet-core';
 import { PetController } from '@mahoro/pet-core';
 
 export interface PetDebugSnapshot {
@@ -13,7 +13,12 @@ export interface PetDebugSnapshot {
   parameters: Record<string, number | null>;
 }
 
+export type PreviewControls = Pick<
+  Live2DModel,
+  'previewOptions' | 'previewMotion' | 'previewExpression' | 'previewParameter' | 'endPreview'
+>;
 export interface PetStageHandle {
+  preview(): PreviewControls | null;
   startSpeaking(): void;
   stopSpeaking(): void;
   applyControl(emotion: Emotion, gesture: Gesture, intensity: number): void;
@@ -24,6 +29,7 @@ export interface PetStageHandle {
 }
 
 export interface PetStageProps {
+  bubble?: React.ReactNode;
   pack: Pack;
   /** URL of the pack directory (may be relative to the page). */
   packBaseUrl: string;
@@ -43,12 +49,14 @@ export interface PetStageProps {
  * `PetController`, so the same stage can be embedded in the browser preview or Electron.
  */
 export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetStage(
-  { pack, packBaseUrl, shaderPath, scale = 1, ...callbacks },
+  { bubble, pack, packBaseUrl, shaderPath, scale = 1, ...callbacks },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<PetController | null>(null);
-  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const dragOriginRef = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(
+    null,
+  );
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
   const [loading, setLoading] = useState(true);
@@ -58,6 +66,7 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
   useImperativeHandle(
     ref,
     () => ({
+      preview: () => controllerRef.current?.model ?? null,
       startSpeaking: () => controllerRef.current?.startSpeaking(),
       stopSpeaking: () => controllerRef.current?.stopSpeaking(),
       applyControl: (emotion, gesture, intensity) =>
@@ -76,7 +85,15 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
     let disposed = false;
     setLoading(true);
     setState('idle');
+    const stage = canvas.parentElement!;
+    stage.style.removeProperty('--head-top');
+    let previousTop: number | undefined;
     const controller = new PetController({
+      onVisibleTop(value) {
+        if (previousTop === value || disposed) return;
+        previousTop = value;
+        stage.style.setProperty('--head-top', value * 100 + '%');
+      },
       canvas,
       pack,
       packBaseUrl,
@@ -86,8 +103,11 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
         setState(next);
         callbacksRef.current.onStateChange?.(next);
       },
-      onLoadProgress: (message, progress) => callbacksRef.current.onProgress?.(message, progress),
+      onLoadProgress: (message, progress) => {
+        if (!disposed) callbacksRef.current.onProgress?.(message, progress);
+      },
       onWarnings: (warnings) => {
+        if (disposed) return;
         if (warnings.length > 0) console.warn('[mahoro] model warnings', warnings);
         callbacksRef.current.onWarnings?.(warnings);
       },
@@ -99,7 +119,7 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
       .then(() => {
         if (disposed) return;
         setLoading(false);
-        controller.start();
+        if (!document.hidden) controller.start();
         callbacksRef.current.onProgress?.('ready', 1);
         callbacksRef.current.onReady?.();
       })
@@ -116,7 +136,7 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
 
     const onVisibility = () => {
       if (document.hidden) controller.stop();
-      else controller.start();
+      else if (controller.model.isLoaded) controller.start();
     };
     document.addEventListener('visibilitychange', onVisibility);
 
@@ -125,6 +145,7 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
       window.clearInterval(statsTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       resizeObserver.disconnect();
+      dragOriginRef.current = null;
       controller.destroy();
       controllerRef.current = null;
     };
@@ -133,27 +154,46 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
   const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     controllerRef.current?.handlePointerMove(event.clientX, event.clientY);
     const origin = dragOriginRef.current;
-    if (origin) {
+    if (origin && origin.id === event.pointerId) {
       const dx = event.screenX - origin.x;
       const dy = event.screenY - origin.y;
-      if (Math.abs(dx) + Math.abs(dy) > 3) {
+      if (origin.dragging || Math.hypot(dx, dy) > 6) {
+        controllerRef.current?.dragPointer();
         callbacksRef.current.onDragWindow?.(dx, dy);
-        dragOriginRef.current = { x: event.screenX, y: event.screenY };
+        dragOriginRef.current = {
+          id: event.pointerId,
+          dragging: true,
+          x: event.screenX,
+          y: event.screenY,
+        };
       }
     }
   };
   const handlePointerLeave = () => controllerRef.current?.handlePointerLeave();
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    controllerRef.current?.handlePointerDown(event.clientX, event.clientY);
-    dragOriginRef.current = { x: event.screenX, y: event.screenY };
+    if (!event.isPrimary || event.button !== 0 || dragOriginRef.current) return;
+    controllerRef.current?.handlePointerDown();
+    dragOriginRef.current = {
+      id: event.pointerId,
+      dragging: false,
+      x: event.screenX,
+      y: event.screenY,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const handlePointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (dragOriginRef.current?.id !== event.pointerId) return;
     controllerRef.current?.handlePointerUp(event.clientX, event.clientY);
     dragOriginRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+  };
+
+  const cancelPointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (dragOriginRef.current?.id !== event.pointerId) return;
+    dragOriginRef.current = null;
+    controllerRef.current?.cancelPointer();
   };
 
   const effectiveScale = scale * pack.scale;
@@ -171,8 +211,11 @@ export const PetStage = forwardRef<PetStageHandle, PetStageProps>(function PetSt
         onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onPointerCancel={cancelPointer}
+        onLostPointerCapture={cancelPointer}
         aria-label={`${pack.displayName} Live2D character`}
       />
+      {!loading && bubble}
       <div className="pet-stage-badges">
         <span className={`state-badge state-${state}`}>{state}</span>
         <span className="fps-badge">{fps} fps</span>

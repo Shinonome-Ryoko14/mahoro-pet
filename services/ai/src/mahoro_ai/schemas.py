@@ -114,6 +114,7 @@ class MetaEvent(BaseModel):
     emotion: Emotion
     gesture: Gesture
     intensity: float
+    fallback: bool = False
     turnId: str
     citations: list[str] = Field(default_factory=list)
 

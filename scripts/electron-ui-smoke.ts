@@ -87,7 +87,7 @@ async function main(): Promise<void> {
     button: 'right',
   });
   await page.waitForSelector('.context-menu');
-  await page.locator('.context-menu-item', { hasText: 'Little Mahoro' }).click();
+  await page.locator('.context-menu-item[title*="Little Mahoro"]').click();
   await page.waitForTimeout(2000);
   const label = await page.locator('.pet-canvas').getAttribute('aria-label');
   if (!label?.includes('Little Mahoro'))

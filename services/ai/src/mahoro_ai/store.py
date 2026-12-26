@@ -300,6 +300,31 @@ class Store:
                 (character_id, session_id, role, content, utc_now()),
             )
 
+    def save_turn(
+        self, character_id: str, session_id: str, question: str, reply: str, fact: str | None
+    ) -> None:
+        """Commit only complete turns. Durable facts belong to the character across sessions."""
+        with self._lock, self._conn:
+            self._conn.executemany(
+                "INSERT INTO messages (character_id, session_id, role, content, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                [(character_id, session_id, role, text, utc_now())
+                 for role, text in (("user", question), ("assistant", reply))],
+            )
+            if fact and fact.strip():
+                self._conn.execute(
+                    "INSERT INTO memories (character_id, session_id, kind, text, created_at) "
+                    "VALUES (?, ?, 'durable', ?, ?)",
+                    (character_id, session_id, fact.strip()[:500], utc_now()),
+                )
+
+    def clear_messages(self, character_id: str, session_id: str) -> int:
+        with self._lock, self._conn:
+            return self._conn.execute(
+                "DELETE FROM messages WHERE character_id = ? AND session_id = ?",
+                (character_id, session_id),
+            ).rowcount
+
     def recent_messages(
         self, character_id: str, session_id: str, limit: int = 12
     ) -> list[dict[str, str]]:
@@ -338,7 +363,7 @@ class Store:
             rows = self._conn.execute(
                 """
                 SELECT * FROM memories
-                WHERE character_id = ? AND (session_id = ? OR session_id = 'global')
+                WHERE character_id = ? AND (session_id = ? OR session_id = 'global' OR kind = 'durable')
                 ORDER BY id DESC LIMIT ?
                 """,
                 (character_id, session_id, limit),

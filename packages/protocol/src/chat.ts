@@ -54,6 +54,7 @@ export const ChatStreamEventSchema = z.discriminatedUnion('type', [
     intensity: z.number().min(0).max(1),
     /** The service's own id for this turn, useful for feedback/citation inspection. */
     turnId: z.string(),
+    fallback: z.boolean().optional(),
     /** Retrieved knowledge snippets used for this answer (ids only, no raw text). */
     citations: z.array(z.string()).default([]),
   }),

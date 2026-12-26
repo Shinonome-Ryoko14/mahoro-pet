@@ -28,16 +28,29 @@ Status as of **2026-10-28**. The project started from the outline in `docs/plan/
 - [x] Ambient `look`/`check` motions from existing model data
 - [x] Window scale resizes the BrowserWindow with display clamping + reset shortcut
 
-## Phase 2 — authored motion pack
+## Phase 1.5 — reliability
+
+- [x] Separate prior chat history from the current turn, include the outfit, flag mock fallback
+- [x] Restore sessions on reload, retain durable facts, separate new/clear/delete controls
+- [x] Filter context clicks, unify drag thresholds, handle capture loss and abort stale loads
+- [x] Reuse the canvas and budget rendering according to activity
+- [x] Windows Electron smoke test and working-set samples via `pnpm test:desktop` after `pnpm build:desktop`
+
+## Phase 2 — interaction and animation
+
+- [x] Layered eye/head/body tracking, timed glances, touch streaks, sleepy eyelids and wake-up
+- [x] Overlap idle motions, vary their order, weight expressions and fade reactions
+- [x] Preview loaded motion groups, expressions and parameter overrides in Settings → 动作实验室
+
+## Additional assets and platform work
 
 - [ ] Author/import new Cubism motions (crouch, sit, leg swing, stretch)
 - [ ] Optional chair/prop layer and sitting pose
 - [ ] Motion-pack import + preview UI
 - [ ] Verify mouth sync with real TTS amplitude/viseme
-- [ ] Expression intensity blending instead of fade-only
 - [ ] Multi-monitor/DPI test matrix
 - [ ] Persist window scale and skin per character
-- [ ] Better sleep animation and wake sequence
+- [ ] Optional authored sleep poses for packs without them
 
 ## v0.3 — voice
 

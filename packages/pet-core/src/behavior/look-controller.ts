@@ -31,6 +31,10 @@ export interface LookControllerOptions {
 export class LookController {
   private pointer: { x: number; y: number } | null = null;
   private current = { x: 0, y: 0 };
+  private head = { x: 0, y: 0 };
+  private body = { x: 0, y: 0 };
+  private tired = 0;
+  private droop = 0;
   private elapsed = 0;
   private sleeping = false;
   private readonly deadzone: number;
@@ -51,18 +55,24 @@ export class LookController {
     this.pointer = { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
   }
 
-  setSleeping(sleeping: boolean): void {
+  setSleeping(sleeping: boolean, drowsiness = 0): void {
     this.sleeping = sleeping;
+    this.tired = sleeping ? 1 : drowsiness;
   }
 
   update(dtSeconds: number): void {
     this.elapsed += dtSeconds;
-    const target = this.pointer;
+    const target = this.sleeping ? null : this.pointer;
+    this.droop = damp(this.droop, this.tired, this.sleeping ? 2.8 : 4, dtSeconds);
     const targetX = target ? applyDeadzone(target.x, this.deadzone) : 0;
     const targetY = target ? applyDeadzone(target.y, this.deadzone) : 0;
-    const lambda = this.sleeping ? 2.5 : this.lambda;
+    const lambda = this.sleeping ? 2.5 : this.lambda * 1.8;
     this.current.x = damp(this.current.x, targetX, lambda, dtSeconds);
     this.current.y = damp(this.current.y, targetY, lambda, dtSeconds);
+    for (const axis of ['x', 'y'] as const) {
+      this.head[axis] = damp(this.head[axis], this.current[axis], this.lambda * 0.85, dtSeconds);
+      this.body[axis] = damp(this.body[axis], this.head[axis], this.lambda * 0.45, dtSeconds);
+    }
   }
 
   getPose(): LookPose {
@@ -71,19 +81,19 @@ export class LookController {
     const t = this.elapsed;
     const swayZ = this.sway ? Math.sin(t * 0.45) * 0.035 : 0;
     const swayX = this.sway ? Math.sin(t * 0.31 + 1.2) * 0.02 : 0;
-    const sleepDrop = this.sleeping ? -0.45 : 0;
-    const sleepTilt = this.sleeping ? 0.12 : 0;
+    const sleepDrop = -0.45 * this.droop;
+    const sleepTilt = 0.12 * this.droop;
 
     return {
       eyeX: x,
       eyeY: y,
-      headX: x * 0.55,
-      headY: y * 0.55 + sleepDrop,
+      headX: this.head.x * 0.55,
+      headY: this.head.y * 0.55 + sleepDrop,
       // Do not roll the head with horizontal cursor movement; only the subtle idle sway and
       // sleep tilt should affect Z. This keeps mouse following readable instead of "歪头".
       headZ: swayZ + sleepTilt,
-      bodyX: x * 0.25 + swayX,
-      bodyY: y * 0.18,
+      bodyX: this.body.x * 0.25 + swayX,
+      bodyY: this.body.y * 0.18,
       bodyZ: 0,
       breath: 0.5 + Math.sin(t * 1.35) * 0.5,
       mouthOpen: 0,

@@ -1,4 +1,32 @@
-# Status — 2026-10-28
+# Desktop verification for Phase 1.5 and Phase 2
+
+Run `pnpm build:desktop` followed by `pnpm test:desktop` from the repository root.
+The test opens a real Electron window with a fresh profile under ignored `test-results/`.
+It intercepts the chat requests, verifies history and session handling, checks animation
+overlap, expression weighting and parameter release, then exercises right click, wheel
+switches and a tap. The local preview is saved as `test-results/motion-lab.png`.
+
+For longer samples, use PowerShell and leave the cursor still during the quiet period.
+
+```powershell
+$env:MAHORO_BENCH_SWITCHES = '40'
+$env:MAHORO_BENCH_IDLE = '34'
+pnpm test:desktop
+```
+
+The switch count excludes the first context-menu change. The output includes target and
+measured FPS plus CPU percentages and working sets per process. GPU process working set
+is system memory, not a measurement of VRAM.
+
+- Phase 1.5 Windows stress sample, renderer working set in MiB at start and after 10,
+  20, 30 and 40 wheel switches was 182, 350, 425, 411 and 407. A later sample was 377.
+- Phase 2 Windows smoke sample with six skin changes measured 30 FPS after switching
+  and 15 FPS after 34 seconds of quiet. Renderer working set was 198 MiB initially,
+  312 after switching and 289 at the quiet sample.
+- The behavior tests use injected timestamps for sleep, wake and night mode. The samples
+  above do not cover 24-hour stability, mixed-DPI displays or live cloud providers.
+
+## Historical status — 2026-10-28
 
 ## Verified
 

@@ -129,6 +129,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         count = await service(request).ingest_knowledge(characterId)
         return JSONResponse({"indexed": count})
 
+    @app.delete("/api/conversation")
+    def clear_conversation(
+        request: Request,
+        characterId: str = Query(min_length=1, max_length=64),
+        sessionId: str = Query(min_length=1, max_length=128),
+    ) -> dict[str, int]:
+        return {"deleted": service(request).store.clear_messages(characterId, sessionId)}
+
     @app.get("/api/memories", response_model=list[MemoryFact])
     def memories(
         request: Request,

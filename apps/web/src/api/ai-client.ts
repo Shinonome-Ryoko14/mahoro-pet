@@ -48,7 +48,7 @@ export async function* streamChat(
       signal,
     });
   } catch (error) {
-    if ((error as Error).name === 'AbortError') return;
+    if (signal?.aborted) throw error;
     throw new ChatServiceError(`AI service unreachable at ${AI_BASE}`);
   }
   if (!response.ok) {
@@ -80,4 +80,33 @@ export async function* streamChat(
   } finally {
     reader.releaseLock();
   }
+}
+
+export interface MemoryFact {
+  kind: string;
+  id: number;
+  text: string;
+  sessionId: string;
+}
+
+async function requestSession(path: string, method = 'GET') {
+  const response = await fetch(AI_BASE + path, { method });
+  if (!response.ok) throw new ChatServiceError('Session service unavailable', response.status);
+  return response;
+}
+
+export async function clearConversation(characterId: string, sessionId: string) {
+  await requestSession(
+    '/api/conversation?' + new URLSearchParams({ characterId, sessionId }),
+    'DELETE',
+  );
+}
+
+export async function listFacts(characterId: string): Promise<MemoryFact[]> {
+  const response = await requestSession('/api/memories?' + new URLSearchParams({ characterId }));
+  return response.json() as Promise<MemoryFact[]>;
+}
+
+export async function deleteFact(id: number) {
+  await requestSession('/api/memories/' + id, 'DELETE');
 }

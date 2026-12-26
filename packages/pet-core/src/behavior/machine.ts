@@ -23,6 +23,8 @@ export type BehaviorCommand =
 export interface BehaviorInput {
   dtSeconds: number;
   now: number;
+  /** Local hour supplied by the host; deterministic daytime by default. */
+  hour?: number;
   /** Pointer position normalized inside the pet canvas, or null when outside. */
   pointer: { x: number; y: number } | null;
   events: PetEvent[];
@@ -31,6 +33,9 @@ export interface BehaviorInput {
 export interface BehaviorOutput {
   state: BehaviorState;
   following: boolean;
+  expressionWeight: number;
+  drowsiness: number;
+  glance: { x: number; y: number } | null;
   commands: BehaviorCommand[];
   /** 0..1, driven by TTS amplitude when available; 0 when silent. */
   mouthOpen: number;
@@ -106,6 +111,14 @@ export class BehaviorMachine {
   private readonly lastActionAt = new Map<ActionSlot, number>();
   private mouthOpen = 0;
   private lastPointer: { x: number; y: number } | null = null;
+  private gestureUntil = 0;
+  private tapCount = 0;
+  private lastTap = -Infinity;
+  private lastArea = '';
+  private expressionWeight = 1;
+  private glance: { x: number; y: number } | null = null;
+  private glanceUntil = 0;
+  private followUntil = 0;
   private expressionResetAt = Infinity;
 
   constructor(
@@ -141,6 +154,8 @@ export class BehaviorMachine {
   tick(input: BehaviorInput): BehaviorOutput {
     const commands: BehaviorCommand[] = [];
     const now = input.now;
+    const night = input.hour !== undefined && (input.hour >= 23 || input.hour < 6);
+    const sleepDelay = this.config.sleepAfterMs * (night ? 0.6 : 1);
     let activity = false;
 
     for (const event of input.events) {
@@ -149,9 +164,20 @@ export class BehaviorMachine {
           activity = true;
           this.wake(now, commands);
           this.playAction(event.area === 'head' ? 'tap_head' : 'tap_body', 'force', now, commands);
+          this.tapCount =
+            event.area === this.lastArea && now - this.lastTap < 3500 ? this.tapCount + 1 : 1;
+          this.lastTap = now;
+          this.lastArea = event.area;
+          const first = event.area === 'head' ? this.pickHeadEmotion() : this.pickBodyEmotion();
           this.emitExpression(
-            event.area === 'head' ? this.pickHeadEmotion() : this.pickBodyEmotion(),
-            0.8,
+            this.tapCount >= 4
+              ? 'upset'
+              : this.tapCount >= 2
+                ? event.area === 'head'
+                  ? 'shy'
+                  : 'surprised'
+                : first,
+            Math.min(1, 0.7 + 0.08 * this.tapCount),
             commands,
           );
           this.reactUntil = now + this.config.reactDurationMs;
@@ -184,11 +210,15 @@ export class BehaviorMachine {
           activity = true;
           this.wake(now, commands);
           this.speaking = true;
-          this.playAction('talk', 'normal', now, commands);
+          // A gesture from the same stream takes precedence over the generic talking motion.
+          if (now >= this.gestureUntil) this.playAction('talk', 'normal', now, commands);
           break;
         }
         case 'speechEnd': {
+          if (!this.speaking) break;
+          activity = true;
           this.speaking = false;
+          if (Number.isFinite(this.expressionResetAt)) this.expressionResetAt = now + 2600;
           break;
         }
         case 'activity': {
@@ -211,7 +241,10 @@ export class BehaviorMachine {
           );
           this.expressionResetAt = now + 4000;
           const slot = GESTURE_TO_SLOT[event.gesture];
-          if (slot) this.playAction(slot, 'normal', now, commands);
+          if (slot) {
+            this.gestureUntil = now + 2200;
+            this.playAction(slot, 'normal', now, commands);
+          }
           break;
         }
       }
@@ -222,16 +255,24 @@ export class BehaviorMachine {
         this.lastPointer === null ||
         Math.abs(input.pointer.x - this.lastPointer.x) > 0.005 ||
         Math.abs(input.pointer.y - this.lastPointer.y) > 0.005;
-      if (moved) activity = true;
+      if (moved) {
+        activity = true;
+        this.followUntil = now + 1200;
+        this.lastPointer = { ...input.pointer };
+      }
+    } else {
+      this.lastPointer = null;
     }
-    this.lastPointer = input.pointer ? { x: input.pointer.x, y: input.pointer.y } : null;
-    if (activity) this.lastActivityAt = now;
-    this.following = input.pointer !== null;
+    if (activity) {
+      this.lastActivityAt = now;
+      this.glance = null;
+    }
+    this.following = input.pointer !== null && now < this.followUntil;
 
     // Wake up automatically when the pointer comes back.
     if (this.sleepingSince !== null && activity) this.wake(now, commands);
 
-    const nextState = this.computeState(now);
+    const nextState = this.computeState(now, sleepDelay);
     if (nextState !== this.state) {
       this.state = nextState;
       commands.push({ type: 'state', state: nextState });
@@ -244,13 +285,24 @@ export class BehaviorMachine {
 
     if (this.state === 'sleep' && this.sleepingSince === null) {
       this.sleepingSince = now;
+      this.expressionResetAt = Infinity;
       this.playAction('sleep', 'normal', now, commands);
       this.emitExpression('sleepy', 0.7, commands);
     }
 
-    if (this.state === 'idle' || this.state === 'follow') {
+    if (
+      this.state === 'idle' &&
+      !activity &&
+      this.expressionResetAt === Infinity &&
+      now - this.lastActivityAt > 2000
+    ) {
       if (now >= this.nextIdleAt) {
-        this.nextIdleAt = now + this.randomIdleDelay();
+        this.nextIdleAt = now + this.randomIdleDelay() * (night ? 1.55 : 1);
+        this.glance = {
+          x: (this.random() - 0.5) * 0.85,
+          y: night ? -0.28 : this.random() * 0.45 - 0.2,
+        };
+        this.glanceUntil = now + 700 + this.random() * 1400;
         if (this.random() < this.config.idleExpressionChance) {
           const emotion = this.pickAmbientEmotion();
           this.emitExpression(emotion, 0.45, commands);
@@ -259,21 +311,41 @@ export class BehaviorMachine {
       }
     }
 
-    this.mouthOpen *= 0.92;
+    if (now >= this.glanceUntil) this.glance = null;
+    // Fade expressions toward the motion's base pose before returning to neutral.
+    const decay = this.speaking
+      ? 1
+      : Math.min(1, Math.max(0, (this.expressionResetAt - now) / 850));
+    const quiet = (now - this.lastActivityAt) / sleepDelay;
+    this.mouthOpen *= Math.pow(0.92, input.dtSeconds * 60);
 
     return {
       state: this.state,
-      following: input.pointer !== null && this.state !== 'sleep',
+      following: this.following && this.state !== 'sleep',
       commands,
+      expressionWeight: this.expressionWeight * decay,
+      drowsiness:
+        this.state === 'sleep'
+          ? 1
+          : this.state === 'idle'
+            ? Math.max(0, Math.min(0.72, (quiet - 0.65) * 2))
+            : 0,
+      glance: this.glance,
       mouthOpen: this.mouthOpen,
     };
   }
 
-  private computeState(now: number): BehaviorState {
+  targetFps(now: number): number {
+    if (this.state === 'sleep') return 10;
+    if (this.state === 'idle') return now - this.lastActivityAt > 30000 ? 15 : 30;
+    return 60;
+  }
+
+  private computeState(now: number, sleepDelay: number): BehaviorState {
     if (this.dragging || now < this.dragUntil) return 'drag';
     if (this.speaking) return 'talk';
     if (now < this.reactUntil) return 'react';
-    if (now - this.lastActivityAt >= this.config.sleepAfterMs) return 'sleep';
+    if (this.sleepingSince !== null || now - this.lastActivityAt >= sleepDelay) return 'sleep';
     return this.following ? 'follow' : 'idle';
   }
 
@@ -290,6 +362,7 @@ export class BehaviorMachine {
     this.playAction('wake', 'normal', now, commands);
     this.emitExpression('surprised', 0.5, commands);
     this.expressionResetAt = now + 2000;
+    this.nextIdleAt = now + this.randomIdleDelay();
   }
 
   private playAction(
@@ -306,6 +379,7 @@ export class BehaviorMachine {
   }
 
   private emitExpression(emotion: Emotion, intensity: number, commands: BehaviorCommand[]): void {
+    this.expressionWeight = emotion === 'neutral' ? 1 : Math.max(0, Math.min(1, intensity));
     commands.push({
       type: 'expression',
       emotion,

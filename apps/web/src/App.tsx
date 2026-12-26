@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WheelEvent as ReactWheelEvent } from 'react';
 import type { Character, ChatMessage, Emotion } from '@mahoro/protocol';
 import type { BehaviorState } from '@mahoro/pet-core';
 import {
+  Blossom,
+  Icon,
   Bubble,
   ChatPanel,
   ContextMenu,
@@ -18,6 +20,9 @@ import {
   type ChatServiceStatus,
 } from './api/ai-client.js';
 import { loadCharacter, loadPack, type LoadedPack } from './lib/character.js';
+
+import { MotionLab } from './MotionLab';
+import { SessionSettings } from './SessionSettings';
 
 const AI_POLL_MS = 30_000;
 
@@ -57,6 +62,7 @@ export function App() {
   const [scale, setScale] = useState(1);
   const [clickThrough, setClickThrough] = useState(false);
   const [alwaysOnTop, setAlwaysOnTop] = useState(true);
+  const [labOpen, setLabOpen] = useState(false);
   const [debug, setDebug] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [state, setState] = useState<BehaviorState>('idle');
@@ -67,7 +73,8 @@ export function App() {
   const abortRef = useRef<AbortController | null>(null);
   const mouthTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
-  const sessionId = useMemo(() => `mahoro-${crypto.randomUUID()}`, []);
+  const [sessionId, setSessionId] = useState('');
+  const [fallback, setFallback] = useState(false);
   const lastAppliedScale = useRef(1);
   const wheelLockRef = useRef(0);
   const bridge = typeof window !== 'undefined' ? window.mahoroDesktop : undefined;
@@ -79,6 +86,10 @@ export function App() {
     loadCharacter('mahoro')
       .then((manifest) => {
         if (cancelled) return;
+        const sessionKey = 'mahoro.session.' + manifest.id;
+        const id = localStorage.getItem(sessionKey) || 'mahoro-' + crypto.randomUUID();
+        localStorage.setItem(sessionKey, id);
+        setSessionId(id);
         setCharacter(manifest);
         const saved = localStorage.getItem('mahoro.skin');
         const exists = manifest.skins.some((skin) => skin.id === saved);
@@ -98,11 +109,12 @@ export function App() {
   useEffect(() => {
     if (!character || !skinId) return;
     let cancelled = false;
-    setLoaded(null);
+    const abort = new AbortController();
+    setLabOpen(false);
     setModelReady(false);
     setProgress(0);
     setWarnings([]);
-    loadPack(character, skinId)
+    loadPack(character, skinId, abort.signal)
       .then((value) => {
         if (!cancelled) setLoaded(value);
       })
@@ -111,6 +123,7 @@ export function App() {
       });
     return () => {
       cancelled = true;
+      abort.abort();
     };
   }, [character, skinId]);
 
@@ -180,12 +193,20 @@ export function App() {
     if (!bridge) return;
     let timer = 0;
     let cancelled = false;
+    let lastMove = performance.now();
+    let lastX = NaN,
+      lastY = NaN;
     const poll = async () => {
       if (cancelled) return;
       if (!document.hidden) {
         const cursor = await bridge.getGlobalMouse().catch(() => null);
         const canvas = document.querySelector<HTMLCanvasElement>('.pet-canvas');
-        if (cursor && canvas) {
+        if (cursor && canvas && !cancelled) {
+          if (cursor.x !== lastX || cursor.y !== lastY) {
+            lastX = cursor.x;
+            lastY = cursor.y;
+            lastMove = performance.now();
+          }
           const rect = canvas.getBoundingClientRect();
           const centerX = window.screenX + rect.left + rect.width / 2;
           const centerY = window.screenY + rect.top + rect.height / 2;
@@ -194,7 +215,11 @@ export function App() {
           petRef.current?.setGlobalPointer(nx, ny);
         }
       }
-      if (!cancelled) timer = window.setTimeout(poll, 33);
+      if (!cancelled)
+        timer = window.setTimeout(
+          poll,
+          document.hidden ? 500 : performance.now() - lastMove > 2000 ? 100 : 33,
+        );
     };
     void poll();
     return () => {
@@ -286,12 +311,13 @@ export function App() {
     async (text: string) => {
       if (!character || busy) return;
       const userMessage: ChatMessage = { role: 'user', content: text, createdAt: nowIso() };
-      const history = [...messages, userMessage];
-      setMessages(history);
+      setMessages([...messages, userMessage]);
       setBusy(true);
       setBubble({ text: '', streaming: true, emotion: 'neutral' });
-      petRef.current?.startSpeaking();
-      startMouthAnimation();
+      setFallback(false);
+      let speaking = false;
+      let controlled = false;
+      let completed = false;
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -305,29 +331,41 @@ export function App() {
             sessionId,
             message: text,
             ...(skinId ? { skinId } : {}),
-            history: history.slice(-20),
+            history: messages.slice(-20),
           },
           controller.signal,
         );
         for await (const event of stream) {
+          if (controller.signal.aborted) return;
           if (event.type === 'meta') {
+            controlled = true;
+            setFallback(Boolean(event.fallback));
             finalEmotion = event.emotion;
             setBubble((current) => ({ ...current, emotion: event.emotion }));
             petRef.current?.applyControl(event.emotion, event.gesture, event.intensity);
           } else if (event.type === 'delta') {
+            if (!speaking && event.text.trim()) {
+              speaking = true;
+              petRef.current?.startSpeaking();
+              startMouthAnimation();
+            }
             assistant += event.text;
             setBubble((current) => ({ ...current, text: current.text + event.text }));
           } else if (event.type === 'done') {
+            completed = true;
             assistant = event.text || assistant;
             finalEmotion = event.emotion;
             setBubble({ text: assistant, streaming: false, emotion: event.emotion });
-            petRef.current?.applyControl(event.emotion, event.gesture, event.intensity);
+            if (!controlled)
+              petRef.current?.applyControl(event.emotion, event.gesture, event.intensity);
           } else if (event.type === 'error') {
             throw new ChatServiceError(event.message);
           }
         }
 
+        if (controller.signal.aborted) return;
         const reply = assistant.trim();
+        if (!completed) throw new ChatServiceError('回复中断');
         if (!reply) throw new ChatServiceError('empty reply from model');
         setMessages((current) => [
           ...current,
@@ -336,6 +374,7 @@ export function App() {
         setBubble({ text: reply, streaming: false, emotion: finalEmotion });
         armBubbleTimeout();
       } catch (error) {
+        if (controller.signal.aborted) return;
         if ((error as Error).name === 'AbortError') {
           setBubble((current) => ({ ...current, streaming: false }));
         } else {
@@ -345,18 +384,17 @@ export function App() {
               : `聊天服务出错：${(error as Error).message}`;
           setAi({ online: false });
           setBubble({ text: detail, streaming: false, emotion: 'sad' });
-          setMessages((current) => [
-            ...current,
-            { role: 'assistant', content: detail, createdAt: nowIso() },
-          ]);
-          showToast('AI service unavailable');
+
+          showToast('对话服务暂不可用');
         }
       } finally {
-        stopMouthAnimation();
-        petRef.current?.stopSpeaking();
-        setBusy(false);
-        abortRef.current = null;
-        setBubble((current) => ({ ...current, streaming: false }));
+        if (abortRef.current === controller) {
+          stopMouthAnimation();
+          petRef.current?.stopSpeaking();
+          setBusy(false);
+          abortRef.current = null;
+          setBubble((current) => ({ ...current, streaming: false }));
+        }
       }
     },
     [
@@ -388,12 +426,13 @@ export function App() {
       character.skins[(index + direction + character.skins.length) % character.skins.length];
     if (!next) return;
     setSkinId(next.id);
-    showToast(`Skin: ${next.displayName.replace(/^Mahoro - /, '')}`);
+    showToast('已换装');
   };
 
   const handleModelReady = useCallback(() => {
     setModelReady(true);
     const greeting = character?.greeting;
+    if (mouthTimerRef.current) petRef.current?.startSpeaking();
     if (greeting && messages.length === 0) {
       setBubble({ text: greeting, streaming: false, emotion: 'happy' });
       petRef.current?.applyControl('happy', 'smile', 0.6);
@@ -421,12 +460,16 @@ export function App() {
     [bridge],
   );
 
-  const resetChat = useCallback(() => {
+  const newChat = () => {
+    if (!character || busy) return;
+    const id = 'mahoro-' + crypto.randomUUID();
+    localStorage.setItem('mahoro.session.' + character.id, id);
+    setSessionId(id);
+    localStorage.removeItem('mahoro.messages.' + character.id);
     setMessages([]);
+    setFallback(false);
     setBubble({ text: '', streaming: false, emotion: 'neutral' });
-    if (character) localStorage.removeItem(`mahoro.messages.${character.id}`);
-    showToast('Conversation cleared');
-  }, [character, showToast]);
+  };
 
   if (loadError) {
     return (
@@ -441,25 +484,21 @@ export function App() {
     );
   }
 
-  const aiLabel = ai.online
-    ? ai.mock
-      ? 'AI mock'
-      : `AI ${ai.provider ?? 'online'}`
-    : 'AI offline';
+  const preview = labOpen && modelReady ? petRef.current?.preview() : null;
+  const aiLabel = ai.online ? (ai.mock ? '模拟对话' : `AI ${ai.provider ?? 'online'}`) : '离线';
 
   return (
     <div
-      className={`app ${isElectron ? 'is-electron' : ''} ${showChat ? '' : 'chat-hidden'} ${
+      className={`app ${isElectron ? 'is-electron' : ''} ${showChat && !preview ? '' : 'chat-hidden'} ${preview ? 'previewing' : ''} ${
         toolbarOpen ? 'toolbar-open' : 'toolbar-closed'
       }`}
     >
       <div className="wallpaper" aria-hidden="true" />
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">M</span>
+          <Blossom />
           <div>
-            <strong>Mahoro Pet</strong>
-            <span className="brand-sub">local-first Live2D companion</span>
+            <strong>Mahoro</strong>
           </div>
         </div>
         <div className="topbar-actions">
@@ -479,12 +518,19 @@ export function App() {
             className="icon-button"
             onClick={() => setShowChat((value) => !value)}
             aria-label={showChat ? 'Hide chat' : 'Show chat'}
-            title={showChat ? 'Hide chat' : 'Show chat'}
+            aria-pressed={showChat}
+            title={showChat ? '收起对话' : '打开对话'}
           >
-            💬
+            <Icon name="chat" />
           </button>
-          <button type="button" className="icon-button" onClick={() => setSettingsOpen(true)}>
-            ⚙
+          <button
+            type="button"
+            className="icon-button"
+            title="偏好设置"
+            aria-label="偏好设置"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Icon name="settings" />
           </button>
         </div>
       </header>
@@ -498,10 +544,10 @@ export function App() {
             event.preventDefault();
             setContextMenu({ x: event.clientX, y: event.clientY });
           }}
-          title={toolbarOpen ? 'Hide menu' : 'Show menu'}
+          title={toolbarOpen ? '收起菜单' : '展开菜单'}
           aria-label={toolbarOpen ? 'Hide menu' : 'Show menu'}
         >
-          ☰
+          {toolbarOpen ? <Icon name="close" /> : <Blossom />}
         </button>
       )}
 
@@ -514,17 +560,21 @@ export function App() {
           }}
           onWheel={handlePetWheel}
         >
-          <div className="bubble-slot">
-            <Bubble
-              text={bubble.text}
-              streaming={bubble.streaming}
-              emotion={bubble.emotion}
-              visible={Boolean(bubble.text || bubble.streaming)}
-            />
-          </div>
           {loaded ? (
             <PetStage
-              key={loaded.pack.id}
+              bubble={
+                <div className="bubble-slot">
+                  {fallback && bubble.text && (
+                    <small role="status">AI 连接失败 · 本次为模拟回复</small>
+                  )}
+                  <Bubble
+                    text={bubble.text}
+                    streaming={bubble.streaming}
+                    emotion={bubble.emotion}
+                    visible={Boolean(bubble.text || bubble.streaming)}
+                  />
+                </div>
+              }
               ref={petRef}
               pack={loaded.pack}
               packBaseUrl={loaded.baseUrl}
@@ -552,12 +602,17 @@ export function App() {
           )}
           {modelReady && (
             <p className="hint">
-              移动鼠标看向她 · 点头部/身体有反应 · 滚轮换装 · 右键菜单 · 5 分钟不理会会睡着
+              <Icon name="leaf" />
+              轻触互动 · 滚轮换装 · 右键菜单
             </p>
           )}
         </section>
 
         <ChatPanel
+          status={aiLabel}
+          onClose={() => setShowChat(false)}
+          onStop={stopSpeaking}
+          streamingText={bubble.streaming ? bubble.text : ''}
           messages={messages}
           busy={busy}
           disabled={!modelReady}
@@ -565,9 +620,9 @@ export function App() {
         />
       </main>
 
-      {busy && (
+      {busy && !showChat && (
         <button type="button" className="stop-button" onClick={stopSpeaking}>
-          Stop speaking
+          停止回复
         </button>
       )}
 
@@ -586,7 +641,7 @@ export function App() {
         onSelectSkin={(nextSkin) => {
           setSkinId(nextSkin);
           const skin = character?.skins.find((entry) => entry.id === nextSkin);
-          if (skin) showToast(`Skin: ${skin.displayName.replace(/^Mahoro - /, '')}`);
+          if (skin) showToast('已换装');
         }}
         onToggleChat={() => setShowChat((value) => !value)}
         onOpenSettings={() => {
@@ -604,11 +659,12 @@ export function App() {
         onClose={() => setContextMenu(null)}
       />
 
+      {preview && <MotionLab model={preview} close={() => setLabOpen(false)} />}
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)}>
         <section className="setting-group">
-          <h3>Appearance</h3>
+          <h3>外观与窗口</h3>
           <label className="setting-row">
-            <span>Scale</span>
+            <span>角色大小</span>
             <input
               type="range"
               min={isElectron ? 0.8 : 0.6}
@@ -628,10 +684,10 @@ export function App() {
             }}
             disabled={!isElectron}
           >
-            Reset window position
+            重置窗口位置
           </button>
           <label className="setting-row">
-            <span>Always on top</span>
+            <span>始终置顶</span>
             <input
               type="checkbox"
               checked={alwaysOnTop}
@@ -640,7 +696,7 @@ export function App() {
             />
           </label>
           <label className="setting-row">
-            <span>Click-through</span>
+            <span>鼠标穿透</span>
             <input
               type="checkbox"
               checked={clickThrough}
@@ -648,32 +704,49 @@ export function App() {
               disabled={!isElectron}
             />
           </label>
-          {!isElectron && (
-            <p className="setting-note">Window options are enabled in the Electron shell.</p>
-          )}
+          {!isElectron && <p className="setting-note">桌面版支持置顶与鼠标穿透。</p>}
         </section>
 
         <section className="setting-group">
-          <h3>Session</h3>
+          <h3>动作与表情</h3>
+          <button
+            type="button"
+            className="ghost-button"
+            disabled={!modelReady}
+            onClick={() => {
+              setSettingsOpen(false);
+              setLabOpen(true);
+            }}
+          >
+            打开动作实验室
+          </button>
           <label className="setting-row">
-            <span>Debug panel</span>
+            <span>显示模型参数</span>
             <input
               type="checkbox"
               checked={debug}
               onChange={(event) => setDebug(event.target.checked)}
             />
           </label>
-          <button type="button" className="danger-button" onClick={resetChat}>
-            Clear conversation
-          </button>
-          <p className="setting-note">
-            Skin: {skinId || '—'} · State: {state} · Session: {sessionId.slice(-8)}
-          </p>
+
+          {debug && (
+            <p className="setting-note">
+              服装 {skinId || '—'} · 状态 {state} · 会话 {sessionId.slice(-8)}
+            </p>
+          )}
         </section>
 
+        {character && (
+          <SessionSettings
+            characterId={character.id}
+            sessionId={sessionId}
+            busy={busy}
+            onNew={newChat}
+          />
+        )}
         {warnings.length > 0 && (
           <section className="setting-group">
-            <h3>Model warnings</h3>
+            <h3>模型提示</h3>
             <ul className="warning-list">
               {warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
@@ -684,7 +757,7 @@ export function App() {
 
         {debug && loaded && (
           <section className="setting-group">
-            <h3>Pack</h3>
+            <h3>模型详情</h3>
             <dl className="debug-grid">
               <dt>id</dt>
               <dd>{loaded.pack.id}</dd>
@@ -709,14 +782,14 @@ export function App() {
         )}
 
         <section className="setting-group">
-          <h3>Platform</h3>
+          <h3>运行环境</h3>
           <dl className="debug-grid">
-            <dt>shell</dt>
-            <dd>{isElectron ? 'electron' : 'web preview'}</dd>
-            <dt>click-through</dt>
-            <dd>{isElectron ? (clickThrough ? 'on' : 'off') : 'n/a'}</dd>
+            <dt>客户端</dt>
+            <dd>{isElectron ? '桌面版' : '网页预览'}</dd>
+            <dt>鼠标穿透</dt>
+            <dd>{isElectron ? (clickThrough ? '开启' : '关闭') : '不适用'}</dd>
             <dt>AI</dt>
-            <dd>{ai.online ? `${ai.provider ?? '?'} / ${ai.model ?? '?'}` : 'offline'}</dd>
+            <dd>{ai.online ? `${ai.provider ?? '?'} / ${ai.model ?? '?'}` : '离线'}</dd>
           </dl>
         </section>
       </SettingsPanel>

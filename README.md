@@ -3,8 +3,8 @@
 A local-first AI Live2D desktop companion. It lives on your desktop, follows your cursor, reacts
 to touch, chats with an LLM, and keeps a persona grounded in a local character knowledge base.
 
-> Status: **v0.1.0 — foundation**. The web preview is playable; the Electron shell and AI service are
-> under active development. See [docs/roadmap.md](docs/roadmap.md).
+> The desktop shell, text chat and Phase 2 behavior are available. See
+> [the roadmap](docs/roadmap.md) and [desktop checks](docs/status.md).
 
 ## Quick start
 
@@ -31,6 +31,19 @@ pnpm dev:desktop
 To use a real LLM, copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` (or run Ollama and set
 `MAHORO_LLM_PROVIDER=ollama`). Without a key the service runs in deterministic mock mode, so the UI
 and streaming pipeline can be developed offline.
+
+## Desktop controls
+
+Open Settings → 打开动作实验室 to play a motion group, select a face, adjust its
+strength, or pin multiple model parameters. Release a single slider with 释放.
+Closing the panel or switching skins clears the overrides. Nothing is written to the pack.
+
+Settings → 会话与记忆 distinguishes three actions. New chat keeps saved messages
+in SQLite and starts a fresh thread. Clear removes the active thread's messages from
+the AI service and the local view after confirmation. Forget removes a selected fact,
+leaving chat transcripts intact. The UI restores only the active thread. Durable facts
+saved by this version follow the character between threads. Older session-scoped
+facts retain their original scope and can still be inspected and removed.
 
 ## Repository layout
 
@@ -66,17 +79,18 @@ scripts/               Import, validation, screenshot helpers
 
 ## Commands
 
-| Command               | Description                                                 |
-| --------------------- | ----------------------------------------------------------- |
-| `pnpm dev`            | Web preview with hot reload                                 |
-| `pnpm dev:desktop`    | Electron shell (loads the web dev server)                   |
-| `pnpm dev:ai`         | FastAPI service with reload                                 |
-| `pnpm import:models`  | Copy assets into `characters/` and generate pack metadata   |
-| `pnpm validate:packs` | Validate every pack in `characters/`                        |
-| `pnpm test`           | Unit tests for all packages                                 |
-| `pnpm typecheck`      | Strict typecheck                                            |
-| `pnpm lint`           | ESLint                                                      |
-| `pnpm screenshot`     | Headless render + screenshot (requires Playwright Chromium) |
+| Command               | Description                                                         |
+| --------------------- | ------------------------------------------------------------------- |
+| `pnpm dev`            | Web preview with hot reload                                         |
+| `pnpm dev:desktop`    | Electron shell (loads the web dev server)                           |
+| `pnpm dev:ai`         | FastAPI service with reload                                         |
+| `pnpm import:models`  | Copy assets into `characters/` and generate pack metadata           |
+| `pnpm validate:packs` | Validate every pack in `characters/`                                |
+| `pnpm test`           | Unit tests for all packages                                         |
+| `pnpm typecheck`      | Strict typecheck                                                    |
+| `pnpm lint`           | ESLint                                                              |
+| `pnpm test:desktop`   | Check the built Electron app with an isolated profile and mock chat |
+| `pnpm screenshot`     | Headless render + screenshot (requires Playwright Chromium)         |
 
 ## Licensing
 

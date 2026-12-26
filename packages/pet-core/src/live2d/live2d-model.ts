@@ -5,7 +5,7 @@ import { CubismUserModel } from '../vendor/cubism-framework/model/cubismusermode
 import type { CubismModel } from '../vendor/cubism-framework/model/cubismmodel';
 import { CubismMatrix44 } from '../vendor/cubism-framework/math/cubismmatrix44';
 import { CubismEyeBlink } from '../vendor/cubism-framework/effect/cubismeyeblink';
-import { CubismEyeBlinkUpdater } from '../vendor/cubism-framework/motion/cubismeyeblinkupdater';
+import { eyelid, idleChoices, mouthEnvelope } from '../behavior/face';
 import { CubismExpressionUpdater } from '../vendor/cubism-framework/motion/cubismexpressionupdater';
 import { CubismPhysicsUpdater } from '../vendor/cubism-framework/motion/cubismphysicsupdater';
 import { CubismPoseUpdater } from '../vendor/cubism-framework/motion/cubismposeupdater';
@@ -108,6 +108,10 @@ export function ensureCubismFramework(): void {
  * and a pack, and calls `update()`/`draw()` from its own loop.
  */
 export class Live2DModel {
+  private readonly lifetime = new AbortController();
+  private get signal() {
+    return this.lifetime.signal;
+  }
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
   private pack: Pack | null = null;
@@ -125,7 +129,24 @@ export class Live2DModel {
   private readonly eyeBlinkIds: CubismIdHandle[] = [];
   private readonly lipSyncIds: CubismIdHandle[] = [];
   private scheduler: CubismUpdateScheduler | null = null;
-  private motionUpdated = false;
+  private blink: CubismEyeBlink | null = null;
+  private readonly authoredEyes = new Set<string>();
+  private expressionAge = 0;
+  private topSampleAt = -Infinity;
+  private headTop: number | null = null;
+  private readonly restMouth = new Map<number, number>();
+  private talking = false;
+  private performanceTime = 0;
+  private moodWeight = 1;
+  private lidDrop = 0;
+  private tired = 0;
+  private expressionBase = new Float32Array(0);
+  private idleRemaining = 0;
+  private overlapCount = 0;
+  private actionVersion = 0;
+  private previewFace = '';
+  private previewWeight: number | null = null;
+  private readonly overrides = new Map<number, number>();
   private currentPriority = 0;
   private currentMotionSlot: ActionSlot | null = null;
   private currentMotionGroup: string | null = null;
@@ -178,7 +199,17 @@ export class Live2DModel {
 
   /** Load a model according to its pack. Throws with a user-facing message on failure. */
   async load(pack: Pack, options: Live2DLoadOptions): Promise<Live2DLoadReport> {
-    if (this.loaded) this.destroy();
+    this.signal.throwIfAborted();
+    if (this.pack) throw new Error('Create a new model for each load');
+    try {
+      return await this.loadAssets(pack, options);
+    } catch (error) {
+      this.destroy();
+      throw error;
+    }
+  }
+
+  private async loadAssets(pack: Pack, options: Live2DLoadOptions): Promise<Live2DLoadReport> {
     this.pack = pack;
     this.shaderPath = options.shaderPath;
     this.report = {
@@ -193,7 +224,8 @@ export class Live2DModel {
     this.modelRoot = new URL('.', modelUrl).href;
 
     progress('reading model3.json', 0.05);
-    const settingBuffer = await fetchArrayBuffer(modelUrl.href);
+    const settingBuffer = await fetchArrayBuffer(this.signal, modelUrl.href);
+    this.signal.throwIfAborted();
     this.setting = new CubismModelSettingJson(
       settingBuffer.buffer.slice(0) as ArrayBuffer,
       settingBuffer.byteLength,
@@ -201,8 +233,10 @@ export class Live2DModel {
 
     progress('reading moc3', 0.15);
     const mocBuffer = await fetchArrayBuffer(
+      this.signal,
       new URL(this.setting.getModelFileName(), this.modelRoot).href,
     );
+    this.signal.throwIfAborted();
     this.userModel.loadModel(
       mocBuffer.buffer.slice(
         mocBuffer.byteOffset,
@@ -213,17 +247,25 @@ export class Live2DModel {
     const model = this.userModel.getModel();
     if (!model) throw new Error('Cubism model failed to initialize');
 
+    for (let i = 0; i < model.getParameterCount(); i++) {
+      const id = model.getParameterId(i).getString();
+      if (id === pack.parameters.mouthForm || /^ParamMouth(side|updawn|Strength)$/i.test(id))
+        this.restMouth.set(i, model.getParameterDefaultValue(i));
+    }
     this.modelMatrix = this.userModel.getModelMatrix();
     if (!this.modelMatrix) throw new Error('Cubism model matrix failed to initialize');
 
     progress('reading expressions', 0.3);
     await this.loadExpressions();
+    this.signal.throwIfAborted();
 
     progress('reading physics', 0.45);
     await this.loadPhysics();
+    this.signal.throwIfAborted();
 
     progress('reading pose', 0.5);
     await this.loadPose();
+    this.signal.throwIfAborted();
 
     progress('preparing eye blink', 0.55);
     this.setupEyeBlink();
@@ -233,10 +275,13 @@ export class Live2DModel {
     progress('reading textures', 0.65);
     this.createRenderer();
     await this.loadTextures();
+    this.signal.throwIfAborted();
 
     progress('loading motions', 0.85);
     await this.preloadMotionGroups();
+    this.signal.throwIfAborted();
     await this.waitForShaders(5000);
+    this.signal.throwIfAborted();
 
     this.loaded = true;
     this.shaderReadyAt = performance.now();
@@ -251,6 +296,7 @@ export class Live2DModel {
     const start = performance.now();
     while (!shader._isShaderLoaded && performance.now() - start < timeoutMs) {
       await new Promise((resolve) => setTimeout(resolve, 30));
+      this.signal.throwIfAborted();
     }
     if (!shader._isShaderLoaded) {
       this.report.warnings.push('shaders did not finish loading before timeout');
@@ -265,7 +311,8 @@ export class Live2DModel {
       const name = setting.getExpressionName(i);
       const file = setting.getExpressionFileName(i);
       try {
-        const buffer = await fetchArrayBuffer(new URL(file, this.modelRoot).href);
+        const buffer = await fetchArrayBuffer(this.signal, new URL(file, this.modelRoot).href);
+        this.signal.throwIfAborted();
         const expression = this.userModel.loadExpression(
           buffer.buffer.slice(
             buffer.byteOffset,
@@ -279,6 +326,7 @@ export class Live2DModel {
           this.report.expressions.push(name);
         }
       } catch {
+        this.signal.throwIfAborted();
         this.report.warnings.push(`expression failed to load: ${file}`);
       }
     }
@@ -289,8 +337,10 @@ export class Live2DModel {
     if (!setting || !setting.getPhysicsFileName()) return;
     try {
       const buffer = await fetchArrayBuffer(
+        this.signal,
         new URL(setting.getPhysicsFileName(), this.modelRoot).href,
       );
+      this.signal.throwIfAborted();
       this.userModel.loadPhysics(
         buffer.buffer.slice(
           buffer.byteOffset,
@@ -299,6 +349,7 @@ export class Live2DModel {
         buffer.byteLength,
       );
     } catch {
+      this.signal.throwIfAborted();
       this.report.warnings.push(`physics failed to load: ${setting.getPhysicsFileName()}`);
     }
   }
@@ -308,8 +359,10 @@ export class Live2DModel {
     if (!setting || !setting.getPoseFileName()) return;
     try {
       const buffer = await fetchArrayBuffer(
+        this.signal,
         new URL(setting.getPoseFileName(), this.modelRoot).href,
       );
+      this.signal.throwIfAborted();
       this.userModel.loadPose(
         buffer.buffer.slice(
           buffer.byteOffset,
@@ -318,6 +371,7 @@ export class Live2DModel {
         buffer.byteLength,
       );
     } catch {
+      this.signal.throwIfAborted();
       this.report.warnings.push(`pose failed to load: ${setting.getPoseFileName()}`);
     }
   }
@@ -328,15 +382,8 @@ export class Live2DModel {
     if (setting.getEyeBlinkParameterCount() === 0) return;
     const eyeBlink = CubismEyeBlink.create(setting);
     if (eyeBlink) {
-      // CubismUserModel keeps protected state; we only need the scheduler entry.
-      this.scheduler = this.scheduler ?? new CubismUpdateScheduler();
-      this.scheduler.addUpdatableList(
-        new CubismEyeBlinkUpdater(
-          () => this.motionUpdated && this.currentMotionSlot !== 'idle',
-          eyeBlink,
-          CubismUpdateOrder.CubismUpdateOrder_Expression + 50,
-        ),
-      );
+      eyeBlink.setBlinkingSetting(0.09, 0.06, 0.16);
+      this.blink = eyeBlink;
     }
     for (let i = 0; i < setting.getEyeBlinkParameterCount(); i += 1) {
       this.eyeBlinkIds.push(setting.getEyeBlinkParameterId(i));
@@ -357,7 +404,24 @@ export class Live2DModel {
     const internals = internalsOf(this.userModel);
 
     if (internals._expressionManager) {
-      scheduler.addUpdatableList(new CubismExpressionUpdater(internals._expressionManager));
+      const updater = new CubismExpressionUpdater(internals._expressionManager);
+      scheduler.addUpdatableList(
+        new CustomUpdater(CubismUpdateOrder.CubismUpdateOrder_Expression, (model, dt) => {
+          const count = model.getParameterCount();
+          if (this.expressionBase.length !== count) this.expressionBase = new Float32Array(count);
+          const weight = this.previewWeight ?? this.moodWeight;
+          if (weight < 1)
+            for (let i = 0; i < count; i++)
+              this.expressionBase[i] = model.getParameterValueByIndex(i);
+          updater.onLateUpdate(model, dt);
+          if (weight < 1)
+            for (let i = 0; i < count; i++) {
+              const base = this.expressionBase[i]!;
+              if (model.getParameterValueByIndex(i) !== base)
+                model.setParameterValueByIndex(i, base, 1 - weight);
+            }
+        }),
+      );
     }
     if (internals._physics) {
       scheduler.addUpdatableList(new CubismPhysicsUpdater(internals._physics));
@@ -397,36 +461,41 @@ export class Live2DModel {
         const file = setting.getTextureFileName(index);
         if (!file) return null;
         const url = new URL(file, this.modelRoot).href;
-        const response = await fetch(url);
+        const response = await fetch(url, { signal: this.signal });
         if (!response.ok) throw new Error(`texture HTTP ${response.status}: ${url}`);
         const bitmap = await createImageBitmap(await response.blob());
-        const texture = this.gl.createTexture();
-        if (!texture) throw new Error('gl.createTexture failed');
-        this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
-        this.gl.pixelStorei(this.gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL as number, 1);
-        this.gl.texParameteri(
-          this.gl.TEXTURE_2D,
-          this.gl.TEXTURE_MIN_FILTER,
-          this.gl.LINEAR_MIPMAP_LINEAR,
-        );
-        this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.LINEAR);
-        this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_S, this.gl.CLAMP_TO_EDGE);
-        this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.CLAMP_TO_EDGE);
-        this.gl.texImage2D(
-          this.gl.TEXTURE_2D,
-          0,
-          this.gl.RGBA,
-          this.gl.RGBA,
-          this.gl.UNSIGNED_BYTE,
-          bitmap,
-        );
-        this.gl.generateMipmap(this.gl.TEXTURE_2D);
-        this.gl.bindTexture(this.gl.TEXTURE_2D, null);
-        bitmap.close();
-        this.textures.push(texture);
-        return { index, texture };
+        try {
+          this.signal.throwIfAborted();
+          const texture = this.gl.createTexture();
+          if (!texture) throw new Error('gl.createTexture failed');
+          this.textures.push(texture);
+          this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
+          this.gl.pixelStorei(this.gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL as number, 1);
+          this.gl.texParameteri(
+            this.gl.TEXTURE_2D,
+            this.gl.TEXTURE_MIN_FILTER,
+            this.gl.LINEAR_MIPMAP_LINEAR,
+          );
+          this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.LINEAR);
+          this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_S, this.gl.CLAMP_TO_EDGE);
+          this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.CLAMP_TO_EDGE);
+          this.gl.texImage2D(
+            this.gl.TEXTURE_2D,
+            0,
+            this.gl.RGBA,
+            this.gl.RGBA,
+            this.gl.UNSIGNED_BYTE,
+            bitmap,
+          );
+          this.gl.generateMipmap(this.gl.TEXTURE_2D);
+          this.gl.bindTexture(this.gl.TEXTURE_2D, null);
+          return { index, texture };
+        } finally {
+          bitmap.close();
+        }
       }),
     );
+    this.signal.throwIfAborted();
     for (const result of textures) {
       if (result.status === 'fulfilled' && result.value) {
         renderer.bindTexture(result.value.index, result.value.texture);
@@ -456,7 +525,9 @@ export class Live2DModel {
     for (const group of ordered) {
       try {
         await this.ensureMotionGroup(group);
+        this.signal.throwIfAborted();
       } catch {
+        this.signal.throwIfAborted();
         this.report.warnings.push(`motion group failed to load: ${group}`);
       }
     }
@@ -475,7 +546,22 @@ export class Live2DModel {
     // Our packs reference groups with a single motion; use the first.
     const file = setting.getMotionFileName(group, 0);
     const url = new URL(file, this.modelRoot).href;
-    const buffer = await fetchArrayBuffer(url);
+    const buffer = await fetchArrayBuffer(this.signal, url);
+    this.signal.throwIfAborted();
+    const curves =
+      (
+        JSON.parse(new TextDecoder().decode(buffer)) as {
+          Curves?: { Id: string; Segments: number[] }[];
+        }
+      ).Curves ?? [];
+    if (
+      curves.some(
+        (curve) =>
+          (curve.Id === 'EyeBlink' || this.eyeBlinkIds.some((id) => id.getString() === curve.Id)) &&
+          curve.Segments.length > 5,
+      )
+    )
+      this.authoredEyes.add(group);
     const motion = this.userModel.loadMotion(
       buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
       buffer.byteLength,
@@ -502,20 +588,32 @@ export class Live2DModel {
   async playAction(slot: ActionSlot, priority: MotionPriorityName = 'normal'): Promise<boolean> {
     const pack = this.pack;
     if (!pack || !this.loaded) return false;
-    const groups = pack.actions[slot] ?? pack.actions.idle ?? [];
+    const groups = pack.actions[slot] ?? [];
     if (groups.length === 0) return false;
     const numericPriority = MOTION_PRIORITY[priority];
     if (numericPriority < this.currentPriority && priority !== 'force') return false;
 
     const group = groups[Math.floor(Math.random() * groups.length)];
     if (!group) return false;
+    return this.startGroup(group, slot, numericPriority);
+  }
+
+  private async startGroup(
+    group: string,
+    slot: ActionSlot,
+    numericPriority: number,
+  ): Promise<boolean> {
+    const version = ++this.actionVersion;
     let motion: CubismMotion | null = null;
     try {
       motion = await this.ensureMotionGroup(group);
+      this.signal.throwIfAborted();
     } catch {
+      if (this.signal.aborted) return false;
       this.report.warnings.push(`motion failed to load: ${group}`);
     }
-    if (!motion) return false;
+    if (!motion || version !== this.actionVersion) return false;
+    this.idleRemaining = 0;
     internalsOf(this.userModel)._motionManager.startMotionPriority(motion, false, numericPriority);
     this.currentPriority = numericPriority;
     this.currentMotionSlot = slot;
@@ -523,11 +621,68 @@ export class Live2DModel {
     return true;
   }
 
-  /** Apply a facial expression, weighted by intensity through fade time. */
+  setMood(weight: number, tired: number, talking: boolean): void {
+    this.talking = talking;
+    this.moodWeight = weight;
+    this.tired = tired;
+  }
+
+  previewOptions() {
+    if (!this.loaded) return null;
+    const model = this.userModel.getModel();
+    return {
+      motions: this.getMotionGroupNames(),
+      expressions: [...this.expressionCache.keys()],
+      parameters: Array.from({ length: model.getParameterCount() }, (_, index) => ({
+        id: model.getParameterId(index).getString(),
+        min: model.getParameterMinimumValue(index),
+        max: model.getParameterMaximumValue(index),
+        value: model.getParameterValueByIndex(index),
+      })),
+    };
+  }
+
+  previewMotion(group: string) {
+    if (!this.loaded || !this.getMotionGroupNames().includes(group)) return Promise.resolve(false);
+    return this.startGroup(group, 'idle', MOTION_PRIORITY.force);
+  }
+
+  previewExpression(name: string, weight: number) {
+    const motion = this.expressionCache.get(name);
+    if (!motion || !this.loaded) return;
+    this.previewWeight = weight;
+    if (name === this.previewFace) return;
+    this.previewFace = name;
+    internalsOf(this.userModel)._expressionManager?.startMotion(motion, false);
+  }
+
+  previewParameter(id: string, value: number | null) {
+    if (!this.loaded) return;
+    const model = this.userModel.getModel();
+    const index = model.getParameterIndex(CubismFramework.getIdManager().getId(id));
+    if (index >= model.getParameterCount()) return;
+    if (value === null) this.overrides.delete(index);
+    else if (Number.isFinite(value)) this.overrides.set(index, value);
+  }
+
+  endPreview() {
+    this.overrides.clear();
+    this.previewWeight = null;
+    this.previewFace = '';
+    if (!this.loaded) return;
+    this.setExpression('neutral');
+    this.actionVersion++;
+    this.currentPriority = 0;
+    this.idleRemaining = 0;
+    void this.startNextIdleMotion();
+  }
+
+  /** Expression opacity is blended by the scheduler independently of fade time. */
   setExpression(emotion: Emotion, intensity = 0.7): boolean {
     const pack = this.pack;
     const manager = internalsOf(this.userModel)._expressionManager;
     if (!pack || !manager) return false;
+    if (this.previewWeight !== null) return false;
     const names = pack.expressions[emotion] ?? pack.expressions.neutral ?? [];
     if (names.length === 0) return false;
     const name = names[Math.floor(Math.random() * names.length)];
@@ -536,6 +691,7 @@ export class Live2DModel {
     if (!motion) return false;
     motion.setFadeInTime(0.12 + (1 - intensity) * 0.35);
     manager.startMotion(motion, false);
+    this.expressionAge = 0;
     this.currentEmotion = emotion;
     return true;
   }
@@ -556,16 +712,37 @@ export class Live2DModel {
     const motionManager = internalsOf(this.userModel)._motionManager;
 
     model.loadParameters();
-    this.motionUpdated = false;
+    this.expressionAge += dt;
     if (!motionManager.isFinished()) {
-      this.motionUpdated = motionManager.updateMotion(model, dt);
+      motionManager.updateMotion(model, dt);
     } else if (this.currentPriority !== 0) {
       this.currentPriority = 0;
       this.currentMotionSlot = null;
       this.currentMotionGroup = null;
     }
-    this.scheduler?.onLateUpdate(model, dt);
+    // Save only the motion layer. Procedural offsets must not accumulate each frame.
     model.saveParameters();
+    this.idleRemaining -= dt;
+    this.performanceTime += dt;
+    this.scheduler?.onLateUpdate(model, dt);
+    this.lidDrop += (this.tired - this.lidDrop) * (1 - Math.exp(-dt * 4));
+    const squint =
+      this.currentEmotion === 'happy' || this.currentEmotion === 'shy' ? this.moodWeight * 0.18 : 0;
+    if (this.previewWeight === null && this.eyeBlinkIds.length) {
+      // Only body-only clips need an extra blink. Multiply after expression mixing so
+      // a blink never forces an authored closed eye open, or vice versa.
+      const auto = this.blink && !this.authoredEyes.has(this.currentMotionGroup ?? '');
+      const open = this.eyeBlinkIds.map((id) => model.getParameterValueById(id));
+      if (auto) this.blink?.updateParameters(model, dt);
+      this.eyeBlinkIds.forEach((id, i) => {
+        const blink = auto ? model.getParameterValueById(id) : 1;
+        model.setParameterValueById(
+          id,
+          eyelid(open[i] ?? 1, blink, Math.max(squint, this.lidDrop)),
+        );
+      });
+    }
+    for (const [index, value] of this.overrides) model.setParameterValueByIndex(index, value);
     model.update();
   }
 
@@ -587,6 +764,25 @@ export class Live2DModel {
     renderer.setRenderState(null as unknown as WebGLFramebuffer, viewport);
     renderer.setMvpMatrix(projection);
     renderer.drawModel(this.shaderPath ?? '/shaders/');
+    // Use the same projection as the draw call. No GPU pixel readback.
+    if (this.performanceTime - this.topSampleAt >= 0.12) {
+      this.topSampleAt = this.performanceTime;
+      let high = -Infinity;
+      for (let i = 0; i < model.getDrawableCount(); i++) {
+        if (!model.getDrawableDynamicFlagIsVisible(i) || model.getDrawableOpacity(i) < 0.15)
+          continue;
+        const vertices = model.getDrawableVertices(i);
+        for (let j = 1; j < vertices.length; j += 2) high = Math.max(high, vertices[j]!);
+      }
+      if (Number.isFinite(high)) {
+        const top = Math.max(0, Math.min(0.9, (1 - projection.transformY(high)) / 2));
+        if (this.headTop === null || Math.abs(top - this.headTop) > 0.003) this.headTop = top;
+      }
+    }
+  }
+
+  get visibleTop() {
+    return this.headTop;
   }
 
   /** Resize the drawing buffer; safe to call on every observer resize. */
@@ -624,6 +820,8 @@ export class Live2DModel {
   }
 
   destroy(): void {
+    if (this.signal.aborted) return;
+    this.lifetime.abort();
     this.loaded = false;
     this.scheduler?.release();
     this.scheduler = null;
@@ -634,8 +832,11 @@ export class Live2DModel {
     for (const texture of this.textures) this.gl.deleteTexture(texture);
     this.textures.length = 0;
     this.userModel.release();
-    this.userModel = new CubismUserModel();
-    this.idleIndex = 0;
+    this.setting = null;
+    this.pack = null;
+    this.modelMatrix = null;
+    this.eyeBlinkIds.length = 0;
+    this.lipSyncIds.length = 0;
     this.idleStarts = 0;
     this.idleStarting = false;
     this.idleRetryAt = 0;
@@ -644,7 +845,6 @@ export class Live2DModel {
   }
 
   private lookCalls = 0;
-  private idleIndex = 0;
   private idleStarts = 0;
   private idleStarting = false;
   private idleRetryAt = 0;
@@ -654,7 +854,8 @@ export class Live2DModel {
     if (state !== 'idle' && state !== 'follow') return;
     if (!this.loaded || !this.pack) return;
     const manager = internalsOf(this.userModel)._motionManager;
-    if (!manager.isFinished()) return;
+    if (!manager.isFinished() && (this.currentMotionSlot !== 'idle' || this.idleRemaining > 0.55))
+      return;
     if (this.currentPriority > MOTION_PRIORITY.idle) return;
     if (performance.now() < this.idleRetryAt) return;
     void this.startNextIdleMotion();
@@ -665,18 +866,23 @@ export class Live2DModel {
     const idleGroups = this.pack.actions.idle ?? [];
     if (idleGroups.length === 0) return;
     this.idleStarting = true;
+    const version = this.actionVersion;
     try {
       this.idleStarts += 1;
       const useAmbient =
         this.idleStarts % 3 === 0 && this.pack.ambientMotions.length > 0 && Math.random() < 0.5;
       const pool = useAmbient ? this.pack.ambientMotions : idleGroups;
-      const group = pool[this.idleIndex % pool.length];
-      this.idleIndex += 1;
+      // Avoid a fixed C/L/R cycle and immediate repetitions.
+      const choices = idleChoices(pool, this.currentMotionGroup);
+      const group = choices[Math.floor(Math.random() * choices.length)];
       if (!group) return;
       const motion = await this.ensureMotionGroup(group);
+      this.signal.throwIfAborted();
       if (!motion) return;
       // A reaction/talk may have started while the motion was loading.
-      if (this.currentPriority > MOTION_PRIORITY.idle) return;
+      if (version !== this.actionVersion || this.currentPriority > MOTION_PRIORITY.idle) return;
+      if (!internalsOf(this.userModel)._motionManager.isFinished()) this.overlapCount++;
+      this.idleRemaining = Math.max(1.1, motion.getDuration());
       motion.setFadeInTime(0.55);
       motion.setFadeOutTime(0.55);
       motion.setLoop(false);
@@ -689,6 +895,7 @@ export class Live2DModel {
       this.currentMotionSlot = 'idle';
       this.currentMotionGroup = group;
     } catch (error) {
+      if (this.signal.aborted) return;
       this.idleRetryAt = performance.now() + 5000;
       this.report.warnings.push(`idle motion failed to load: ${(error as Error).message}`);
     } finally {
@@ -704,7 +911,8 @@ export class Live2DModel {
     this.addParameter(model, pack.parameters.eyeX, pose.eyeX, 1);
     this.addParameter(model, pack.parameters.eyeY, pose.eyeY, 1);
     this.addParameter(model, pack.parameters.headX, pose.headX, 30);
-    this.addParameter(model, pack.parameters.headY, pose.headY, 30);
+    const nod = this.talking ? Math.sin(this.performanceTime * 4.8) * 0.045 : 0;
+    this.addParameter(model, pack.parameters.headY, pose.headY + nod, 30);
     this.addParameter(model, pack.parameters.headZ, pose.headZ, 30);
     this.addParameter(model, pack.parameters.bodyX, pose.bodyX, 10);
     this.addParameter(model, pack.parameters.bodyY, pose.bodyY, 10);
@@ -715,16 +923,19 @@ export class Live2DModel {
   private applyMouth(model: CubismModel): void {
     const pack = this.pack;
     if (!pack) return;
+    if (this.previewWeight !== null) return;
     const id = pack.parameters.mouthOpen;
     if (!id) return;
-    // Many of the supplied expressions set ParamMouthOpenY=1 (a wide "O" mouth). Keep that for
-    // short, strong reactions, but close the mouth for ambient/idle expressions so the character
-    // does not sit around with an unnatural open mouth. Speaking still overrides everything.
-    const allowExpressionMouth = EXPRESSIVE_MOUTH_EMOTIONS.has(this.currentEmotion);
-    if (this.mouthOpen <= 0.001 && allowExpressionMouth) return;
+    const envelope = mouthEnvelope(this.expressionAge);
+    for (const [index, rest] of this.restMouth)
+      model.setParameterValueByIndex(index, rest, 1 - envelope);
     const handle = CubismFramework.getIdManager().getId(id);
     if (model.getParameterIndex(handle) >= model.getParameterCount()) return;
-    model.setParameterValueById(handle, this.mouthOpen);
+    const reaction =
+      !this.talking && EXPRESSIVE_MOUTH_EMOTIONS.has(this.currentEmotion)
+        ? model.getParameterValueById(handle) * envelope
+        : 0;
+    model.setParameterValueById(handle, Math.max(reaction, this.mouthOpen));
   }
 
   private addParameter(
@@ -768,7 +979,11 @@ export class Live2DModel {
       schedulerCount: count,
       orders,
       lookCalls: this.lookCalls,
+      headTop: this.headTop,
       idleStarts: this.idleStarts,
+      overlapCount: this.overlapCount,
+      moodWeight: this.previewWeight ?? this.moodWeight,
+      lidDrop: this.lidDrop,
       motionSlot: this.currentMotionSlot,
       motionGroup: this.currentMotionGroup,
       currentPriority: this.currentPriority,
@@ -793,8 +1008,8 @@ function normalizeBaseUrl(url: string): string {
   return url.endsWith('/') ? url : `${url}/`;
 }
 
-async function fetchArrayBuffer(url: string): Promise<Uint8Array> {
-  const response = await fetch(url);
+async function fetchArrayBuffer(signal: AbortSignal, url: string): Promise<Uint8Array> {
+  const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} while loading ${url}`);
   }

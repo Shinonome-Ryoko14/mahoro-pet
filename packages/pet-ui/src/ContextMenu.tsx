@@ -1,3 +1,4 @@
+import { outfitName } from './SkinPicker';
 import { useEffect } from 'react';
 import type { SkinRef } from '@mahoro/protocol';
 
@@ -53,20 +54,21 @@ export function ContextMenu(props: ContextMenuProps) {
         aria-label="Pet menu"
       >
         <div className="context-menu-section">
-          <span className="context-menu-label">Skin</span>
+          <span className="context-menu-label">换装</span>
           {props.skins.map((skin) => (
             <button
               key={skin.id}
               type="button"
               className={`context-menu-item ${skin.id === props.activeSkinId ? 'checked' : ''}`}
               onClick={() => run(() => props.onSelectSkin(skin.id))}
+              title={skin.displayName}
               role="menuitemradio"
               aria-checked={skin.id === props.activeSkinId}
             >
               <span className="context-menu-check">
                 {skin.id === props.activeSkinId ? '✓' : ''}
               </span>
-              {skin.displayName.replace(/^Mahoro - /, '')}
+              {outfitName(skin)}
             </button>
           ))}
         </div>
@@ -75,7 +77,7 @@ export function ContextMenu(props: ContextMenuProps) {
 
         <button type="button" className="context-menu-item" onClick={() => run(props.onToggleChat)}>
           <span className="context-menu-check">{props.showChat ? '✓' : ''}</span>
-          Chat panel
+          显示对话
         </button>
         <button
           type="button"
@@ -83,7 +85,7 @@ export function ContextMenu(props: ContextMenuProps) {
           onClick={() => run(props.onOpenSettings)}
         >
           <span className="context-menu-check" />
-          Settings…
+          偏好设置
         </button>
 
         <div className="context-menu-divider" />
@@ -95,7 +97,7 @@ export function ContextMenu(props: ContextMenuProps) {
           disabled={!props.isElectron}
         >
           <span className="context-menu-check">{props.clickThrough ? '✓' : ''}</span>
-          Click-through
+          鼠标穿透
         </button>
         <button
           type="button"
@@ -104,7 +106,7 @@ export function ContextMenu(props: ContextMenuProps) {
           disabled={!props.isElectron}
         >
           <span className="context-menu-check">{props.alwaysOnTop ? '✓' : ''}</span>
-          Always on top
+          始终置顶
         </button>
         <button
           type="button"
@@ -113,7 +115,7 @@ export function ContextMenu(props: ContextMenuProps) {
           disabled={!props.isElectron}
         >
           <span className="context-menu-check" />
-          Reset window
+          重置窗口
         </button>
 
         <div className="context-menu-divider" />
@@ -125,7 +127,7 @@ export function ContextMenu(props: ContextMenuProps) {
           disabled={!props.isElectron}
         >
           <span className="context-menu-check" />
-          Hide
+          隐藏
         </button>
         <button
           type="button"
@@ -134,7 +136,7 @@ export function ContextMenu(props: ContextMenuProps) {
           disabled={!props.isElectron}
         >
           <span className="context-menu-check" />
-          Quit
+          退出
         </button>
       </div>
     </div>

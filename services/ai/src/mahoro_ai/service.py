@@ -23,6 +23,7 @@ from .schemas import (
     HealthResponse,
     MetaEvent,
     Role,
+    SceneContext,
     SearchResult,
 )
 from .store import Store
@@ -106,7 +107,7 @@ class ChatService:
 
     async def _provider_stream(
         self, messages: list[dict[str, str]]
-    ) -> AsyncIterator[str]:
+    ) -> AsyncIterator[str | None]:
         provider = self.provider
         emitted = False
         try:
@@ -121,6 +122,7 @@ class ChatService:
             if emitted or provider.is_mock or not self.settings.llm_fallback_to_mock:
                 raise
             log.warning("provider %s failed (%s); falling back to mock", provider.name, error)
+            yield None  # per-request fallback marker, never shared across streams
             fallback = MockProvider(self.settings.mock_delay_ms)
             async for chunk in fallback.stream_chat(
                 messages,
@@ -154,18 +156,21 @@ class ChatService:
                 request.characterId, request.sessionId, limit=8
             )
         ]
+        scene = request.scene or SceneContext()
+        if request.skinId:
+            scene = scene.model_copy(update={"skinId": request.skinId})
         messages = build_messages(
             character,
             references,
             memories,
             history,
             request.message,
-            request.scene,
+            scene,
             self.settings,
         )
         citations = list(dict.fromkeys(f"{item.source}: {item.title}" for item in references))
 
-        self.store.add_message(request.characterId, request.sessionId, "user", request.message)
+        fallback = False
 
         parser = ControlStreamParser()
         raw = ""
@@ -177,6 +182,9 @@ class ChatService:
 
         try:
             async for chunk in self._provider_stream(messages):
+                if chunk is None:
+                    fallback = True
+                    continue
                 raw += chunk
                 visible = parser.push(chunk)
                 if not meta_sent:
@@ -196,6 +204,7 @@ class ChatService:
                             gesture=control_gesture,
                             intensity=control_intensity,
                             turnId=turn_id,
+                            fallback=fallback,
                             citations=citations,
                         )
                 if visible:
@@ -212,22 +221,19 @@ class ChatService:
                     gesture=control_gesture,
                     intensity=control_intensity,
                     turnId=turn_id,
+                    fallback=fallback,
                     citations=citations,
                 )
             reply = (control.text or visible_text).strip() or "……"
+            self.store.save_turn(
+                request.characterId, request.sessionId, request.message, reply, control.memory
+            )
             yield DoneEvent(
                 text=reply,
                 emotion=control.emotion,
                 gesture=control.gesture,
                 intensity=control.intensity,
             )
-            self.store.add_message(
-                request.characterId, request.sessionId, "assistant", reply
-            )
-            if control.memory:
-                self.store.add_memory(
-                    request.characterId, request.sessionId, control.memory, kind="fact"
-                )
         except ProviderError as error:
             log.warning("chat provider error: %s", error)
             yield ErrorEvent(message=str(error), code="provider_error")

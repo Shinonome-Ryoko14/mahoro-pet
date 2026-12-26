@@ -33,6 +33,7 @@
     "validate:packs": "pnpm exec tsx packages/model-tools/src/cli.ts validate characters",
     "import:models": "tsx scripts/import-models.ts",
     "screenshot": "tsx scripts/screenshot.ts",
+    "test:desktop": "node scripts/desktop-benchmark.mjs",
     "test:ui:mock": "tsx scripts/electron-ui-smoke.ts"
   },
   "devDependencies": {

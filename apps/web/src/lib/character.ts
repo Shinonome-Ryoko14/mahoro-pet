@@ -15,8 +15,8 @@ export function characterBaseUrl(characterId = 'mahoro'): string {
   return new URL(`${joinUrl(BASE, 'characters', characterId)}/`, document.baseURI).href;
 }
 
-async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
+async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`HTTP ${response.status} while loading ${url}`);
   return response.json() as Promise<unknown>;
 }
@@ -33,16 +33,20 @@ export interface LoadedPack {
   packUrl: string;
 }
 
-export async function loadPack(character: Character, skinId: string): Promise<LoadedPack> {
+export async function loadPack(
+  character: Character,
+  skinId: string,
+  signal?: AbortSignal,
+): Promise<LoadedPack> {
   const skin = character.skins.find((entry) => entry.id === skinId) ?? character.skins[0];
   if (!skin) throw new Error(`character ${character.id} has no skins`);
   const baseUrl = characterBaseUrl(character.id);
   const packUrl = new URL(skin.path, baseUrl).href;
-  const pack = parsePack(await fetchJson(packUrl));
+  const pack = parsePack(await fetchJson(packUrl, signal));
   let capabilities: Capabilities | null = null;
   try {
     const capabilitiesUrl = new URL('capabilities.json', packUrl).href;
-    capabilities = parseCapabilities(await fetchJson(capabilitiesUrl));
+    capabilities = parseCapabilities(await fetchJson(capabilitiesUrl, signal));
   } catch {
     capabilities = null;
   }

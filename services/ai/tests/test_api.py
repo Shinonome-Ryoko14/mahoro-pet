@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from mahoro_ai.config import Settings
 from mahoro_ai.main import create_app
+from mahoro_ai.providers.base import ProviderError
 
 
 def make_settings(tmp_path: Path) -> Settings:
@@ -72,3 +74,53 @@ def test_health_and_chat_stream(tmp_path: Path) -> None:
         ).json()
         assert isinstance(search, list)
         assert search
+
+
+class Probe:
+    is_mock = False
+    name = "probe"
+    model = "probe"
+
+    def __init__(self) -> None:
+        self.requests: list[list[dict[str, str]]] = []
+        self.fail = False
+
+    async def stream_chat(
+        self, messages: list[dict[str, str]], *, temperature: float, max_tokens: int
+    ) -> AsyncIterator[str]:
+        self.requests.append(messages)
+        if self.fail:
+            raise ProviderError("offline")
+        yield "<emotion>happy</emotion><gesture>wave</gesture><intensity>0.7</intensity>"
+        if len(self.requests) == 1:
+            yield "<memory>remember-jasmine</memory>"
+        yield "OK"
+
+
+def test_restart_new_session_and_independent_deletion(tmp_path: Path) -> None:
+    app = create_app(make_settings(tmp_path))
+    probe = Probe()
+    payload = dict(characterId="mahoro", sessionId="original", message="hi", skinId="spring")
+    with TestClient(app) as client:
+        app.state.service.provider = probe
+        client.post("/api/chat/stream", json=payload)
+        assert "Current outfit: spring" in probe.requests[0][0]["content"]
+        assert [m["role"] for m in probe.requests[0]] == ["system", "user"]
+    with TestClient(app) as client:
+        app.state.service.provider = probe
+        client.post("/api/chat/stream", json=payload)
+        assert "remember-jasmine" in probe.requests[1][0]["content"]
+        assert len(probe.requests[1]) == 4
+        client.post("/api/chat/stream", json={**payload, "sessionId": "fresh"})
+        assert len(probe.requests[2]) == 2
+        assert "remember-jasmine" in probe.requests[2][0]["content"]
+        params = {"characterId": "mahoro", "sessionId": "original"}
+        assert client.delete("/api/conversation", params=params).json() == {"deleted": 4}
+        assert len(app.state.service.store.recent_messages("mahoro", "fresh")) == 2
+        fact = client.get("/api/memories").json()[0]
+        assert client.delete(f"/api/memories/{fact['id']}").json()["deleted"]
+        client.post("/api/chat/stream", json=payload)
+        assert len(probe.requests[3]) == 2
+        assert "remember-jasmine" not in probe.requests[3][0]["content"]
+        probe.fail = True
+        assert parse_sse(client.post("/api/chat/stream", json=payload).text)[0]["fallback"]

@@ -108,9 +108,24 @@ describe('BehaviorMachine', () => {
     const pointer = { x: 0.5, y: 0.5 };
     tick(machine, 100, [], pointer);
     const still = tick(machine, 5_000, [], pointer);
-    expect(still.state).not.toBe('sleep');
+    expect(still.state).toBe('idle');
+    expect(still.following).toBe(false);
+    expect(machine.targetFps(5000)).toBe(30);
     const asleep = tick(machine, 12_000, [], pointer);
     expect(asleep.state).toBe('sleep');
+  });
+
+  it('budgets rendering from the last actual movement, even after a late mount', () => {
+    const machine = new BehaviorMachine({ now: 400000 });
+    expect(tick(machine, 400000).state).toBe('idle');
+    const pointer = { x: 0.1, y: 0.1 };
+    tick(machine, 400010, [], pointer);
+    expect(machine.targetFps(400010)).toBe(60);
+    tick(machine, 440000, [], pointer);
+    expect(machine.targetFps(440000)).toBe(15);
+    tick(machine, 750000, [], pointer);
+    expect(machine.targetFps(750000)).toBe(10);
+    expect(tick(machine, 750200, [], { x: 0.15, y: 0.1 }).state).toBe('follow');
   });
 
   it('follows the pointer without leaving idle behavior available', () => {
@@ -160,6 +175,56 @@ describe('LookController', () => {
     const look = new LookController({ sway: false });
     look.setSleeping(true);
     look.update(1 / 60);
+    expect(look.getPose().headY).toBeGreaterThan(-0.1);
+    for (let i = 0; i < 90; i++) look.update(1 / 60);
     expect(look.getPose().headY).toBeLessThan(-0.4);
+    look.setSleeping(false);
+    for (let i = 0; i < 90; i++) look.update(1 / 60);
+    expect(Math.abs(look.getPose().headY)).toBeLessThan(0.02);
+  });
+});
+
+describe('Companion timing', () => {
+  it('moves eyes, head and trunk at different speeds', () => {
+    const look = new LookController({ sway: false });
+    look.setPointer(1, 0);
+    look.update(0.05);
+    const pose = look.getPose();
+    expect(pose.eyeX).toBeGreaterThan(pose.headX / 0.55);
+    expect(pose.headX / 0.55).toBeGreaterThan(pose.bodyX / 0.25);
+  });
+  it('responds to touch streaks, then recovers after a pause', () => {
+    const m = new BehaviorMachine({ random: () => 0 });
+    const pet = (now: number) =>
+      tick(m, now, [{ type: 'tap', area: 'head' }]).commands.find((c) => c.type === 'expression');
+    expect(pet(1)).toMatchObject({ emotion: 'surprised' });
+    expect(pet(501)).toMatchObject({ emotion: 'shy' });
+    pet(1001);
+    expect(pet(1501)).toMatchObject({ emotion: 'upset' });
+    expect(pet(6001)).toMatchObject({ emotion: 'surprised' });
+  });
+  it('preserves a gesture through speech, then fades its expression', () => {
+    const m = new BehaviorMachine();
+    const output = tick(m, 1, [
+      { type: 'control', emotion: 'happy', gesture: 'wave', intensity: 0.8 },
+      { type: 'speechStart' },
+    ]);
+    expect(output.commands.filter((c) => c.type === 'motion')).toEqual([
+      { type: 'motion', slot: 'wave', priority: 'normal' },
+    ]);
+    expect(tick(m, 7000).expressionWeight).toBeCloseTo(0.8);
+    tick(m, 7100, [{ type: 'speechEnd' }]);
+    expect(tick(m, 9400).expressionWeight).toBeLessThan(0.4);
+    expect(tick(m, 9800).commands).toContainEqual(expect.objectContaining({ emotion: 'neutral' }));
+  });
+  it('glances away, gets sleepy earlier at night and wakes only on activity', () => {
+    const m = new BehaviorMachine({ random: () => 0.2 });
+    const sample = (now: number, hour: number) =>
+      m.tick({ now, hour, dtSeconds: 0.05, events: [], pointer: null });
+    expect(sample(18000, 23).glance).not.toBeNull();
+    expect(sample(160000, 23).drowsiness).toBeGreaterThan(0.4);
+    expect(sample(181000, 1).state).toBe('sleep');
+    expect(sample(182000, 6).state).toBe('sleep');
+    expect(tick(m, 183000, [{ type: 'wake' }]).state).toBe('idle');
   });
 });

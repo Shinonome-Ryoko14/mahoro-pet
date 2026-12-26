@@ -88,13 +88,13 @@ async function main(): Promise<void> {
   if (activeAfter === activeBefore) {
     throw new Error(`wheel did not switch skins (${activeBefore})`);
   }
-  await page.locator('.skin-picker button', { hasText: 'Casual Spring' }).click();
+  await page.locator('.skin-picker button', { hasText: '春日私服' }).click();
   await page.waitForSelector('.pet-stage[data-ready="true"]', { timeout: 60_000 });
   await page.waitForTimeout(800);
 
   // Optional full-stack chat check when the AI service is running.
   const aiText = (await page.locator('.ai-status').innerText()).toLowerCase();
-  if (!aiText.includes('offline')) {
+  if (!aiText.includes('离线')) {
     const input = page.locator('.chat-input textarea');
     await input.fill('你好');
     await input.press('Enter');
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
   }
 
   // Switch to the winter uniform skin and wait for the new model.
-  const skinButton = page.locator('.skin-picker button', { hasText: 'Winter Uniform' });
+  const skinButton = page.locator('.skin-picker button', { hasText: '冬季校服' });
   if (await skinButton.count()) {
     await skinButton.click();
     await page.waitForSelector('.pet-loading', { timeout: 15_000 }).catch(() => undefined);

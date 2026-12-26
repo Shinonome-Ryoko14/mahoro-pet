@@ -17,6 +17,7 @@ export interface PetControllerOptions {
   validateMoc3?: boolean;
   onStateChange?: (state: BehaviorState) => void;
   onLoadProgress?: (message: string, progress: number) => void;
+  onVisibleTop?: (value: number) => void;
   onWarnings?: (warnings: string[]) => void;
   random?: () => number;
 }
@@ -40,13 +41,14 @@ export class PetController {
   private rafId = 0;
   private lastFrameAt = 0;
   private accumulator = 0;
+  private simulationDt = 0;
   private running = false;
   private state: BehaviorState = 'idle';
   private frames = 0;
   private fpsWindowStart = 0;
   private fps = 0;
   private lastStats: PetFrameStats = { fps: 0, targetFps: 30, state: 'idle' };
-  private pointerDown: { x: number; y: number; dragging: boolean } | null = null;
+  private pointerDown: { dragging: boolean } | null = null;
   private pendingEvents: PetEvent[] = [];
   private sleeping = false;
   private pointerActive = false;
@@ -58,6 +60,7 @@ export class PetController {
     this.pack = options.pack;
     this.model = new Live2DModel(options.canvas);
     this.machine = new BehaviorMachine({
+      now: performance.now(),
       random: options.random,
       config: {
         idleMinDelayMs: this.pack.idle.minDelayMs,
@@ -120,15 +123,15 @@ export class PetController {
     }
     this.pointerActive = true;
     this.pointerNorm = { x: nx * 2 - 1, y: -(ny * 2 - 1) };
-    this.look.setPointer(this.pointerNorm.x, this.pointerNorm.y);
+  }
+
+  dragPointer(): void {
     if (this.pointerDown) {
-      const dx = clientX - this.pointerDown.x;
-      const dy = clientY - this.pointerDown.y;
-      if (!this.pointerDown.dragging && Math.hypot(dx, dy) > 6) {
+      if (!this.pointerDown.dragging) {
         this.pointerDown.dragging = true;
         this.pendingEvents.push({ type: 'dragStart' });
       }
-      if (this.pointerDown.dragging) this.pendingEvents.push({ type: 'dragMove' });
+      this.pendingEvents.push({ type: 'dragMove' });
     }
   }
 
@@ -144,11 +147,15 @@ export class PetController {
       x: Math.max(-1, Math.min(1, x)),
       y: Math.max(-1, Math.min(1, y)),
     };
-    this.look.setPointer(this.pointerNorm.x, this.pointerNorm.y);
   }
 
-  handlePointerDown(clientX: number, clientY: number): void {
-    this.pointerDown = { x: clientX, y: clientY, dragging: false };
+  handlePointerDown(): void {
+    this.pointerDown = { dragging: false };
+  }
+
+  cancelPointer(): void {
+    if (this.pointerDown?.dragging) this.pendingEvents.push({ type: 'dragEnd' });
+    this.pointerDown = null;
   }
 
   handlePointerUp(clientX: number, clientY: number): void {
@@ -198,11 +205,15 @@ export class PetController {
     const output = this.machine.tick({
       dtSeconds,
       now: nowMs,
+      hour: new Date().getHours(),
       pointer: this.pointerActive ? this.pointerNorm : null,
       events,
     });
+    const gaze = output.following ? this.pointerNorm : output.glance;
+    this.look.setPointer(gaze?.x ?? null, gaze?.y);
+    this.look.setSleeping(output.state === 'sleep', output.drowsiness);
     this.look.update(dtSeconds);
-    this.look.setSleeping(output.state === 'sleep');
+    this.model.setMood(output.expressionWeight, output.drowsiness, output.state === 'talk');
     this.lookPose = this.look.getPose();
     this.model.setLook(this.lookPose);
     this.model.setMouthOpen(Math.max(output.mouthOpen, this.externalMouth));
@@ -222,6 +233,7 @@ export class PetController {
 
   render(): void {
     this.model.draw();
+    if (this.model.visibleTop !== null) this.options.onVisibleTop?.(this.model.visibleTop);
   }
 
   resize(): void {
@@ -247,12 +259,14 @@ export class PetController {
     const dt = Math.min(0.1, (now - this.lastFrameAt) / 1000);
     this.lastFrameAt = now;
     this.accumulator += dt;
+    this.simulationDt += dt;
 
-    const targetFps = this.state === 'idle' || this.state === 'sleep' ? 30 : 60;
+    const targetFps = this.machine.targetFps(now);
     const minFrameTime = 1 / targetFps - 0.002;
     if (this.accumulator >= minFrameTime) {
-      const step = Math.min(0.1, this.accumulator);
-      this.accumulator = 0;
+      const step = Math.min(0.1, this.simulationDt);
+      this.simulationDt = 0;
+      this.accumulator = Math.max(0, Math.min(1 / targetFps, this.accumulator - 1 / targetFps));
       this.step(now, step);
       this.model.update(step);
       this.model.maintainIdle(this.state);
@@ -298,7 +312,8 @@ export class PetController {
     return {
       state: this.state,
       expression: this.model.currentExpression,
-      following: this.pointerActive,
+      following: this.state === 'follow',
+      targetFps: this.lastStats.targetFps,
       fps: this.lastStats.fps,
       look: this.lookPose,
       parameters: {

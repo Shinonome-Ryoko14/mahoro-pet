@@ -44,12 +44,17 @@ Status as of **2026-10-28**. The project started from the outline in `docs/plan/
 
 ## Additional assets and platform work
 
+> 2026-11-12: the code-only items (expression blending, persistence, sleep/wake) are done. The
+> remaining items need new authored Cubism motions or TTS assets.
+
 - [ ] Author/import new Cubism motions (crouch, sit, leg swing, stretch)
 - [ ] Optional chair/prop layer and sitting pose
 - [ ] Motion-pack import + preview UI
 - [ ] Verify mouth sync with real TTS amplitude/viseme
+- [x] Expression intensity blending instead of fade-only
 - [ ] Multi-monitor/DPI test matrix
-- [ ] Persist window scale and skin per character
+- [x] Persist window scale and skin per character
+- [x] Better sleep animation and wake sequence
 - [ ] Optional authored sleep poses for packs without them
 
 ## v0.3 — voice

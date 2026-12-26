@@ -89,6 +89,12 @@ describe('BehaviorMachine', () => {
     expect(
       asleep.commands.some((command) => command.type === 'motion' && command.slot === 'sleep'),
     ).toBe(true);
+    expect(
+      asleep.commands.some(
+        (command) =>
+          command.type === 'expression' && command.emotion === 'sleepy' && command.intensity === 1,
+      ),
+    ).toBe(true);
 
     const awake = tick(machine, DEFAULT_BEHAVIOR_CONFIG.sleepAfterMs + 3000, [
       { type: 'activity' },
@@ -97,6 +103,16 @@ describe('BehaviorMachine', () => {
     expect(
       awake.commands.some((command) => command.type === 'motion' && command.slot === 'wake'),
     ).toBe(true);
+    expect(
+      awake.commands.some(
+        (command) => command.type === 'expression' && command.emotion === 'neutral',
+      ),
+    ).toBe(true);
+    expect(
+      awake.commands.some(
+        (command) => command.type === 'expression' && command.emotion === 'surprised',
+      ),
+    ).toBe(false);
   });
 
   it('does not stay awake forever when the pointer is stationary', () => {
@@ -171,16 +187,27 @@ describe('LookController', () => {
     expect(look.getPose().headX).toBeGreaterThan(0.5);
   });
 
-  it('droops the head while sleeping', () => {
+  it('droops the head and slows down while sleeping', () => {
     const look = new LookController({ sway: false });
     look.setSleeping(true);
     look.update(1 / 60);
     expect(look.getPose().headY).toBeGreaterThan(-0.1);
-    for (let i = 0; i < 90; i++) look.update(1 / 60);
-    expect(look.getPose().headY).toBeLessThan(-0.4);
+    for (let i = 0; i < 90; i += 1) look.update(1 / 60);
+    const pose = look.getPose();
+    expect(pose.headY).toBeLessThan(-0.4);
+    expect(pose.headZ).toBeGreaterThan(0.1);
+    expect(pose.breath).toBeGreaterThanOrEqual(0);
+    expect(pose.breath).toBeLessThanOrEqual(1);
+  });
+
+  it('lifts the head again after waking', () => {
+    const look = new LookController({ sway: false });
+    look.setSleeping(true);
+    for (let i = 0; i < 90; i += 1) look.update(1 / 60);
     look.setSleeping(false);
-    for (let i = 0; i < 90; i++) look.update(1 / 60);
+    for (let i = 0; i < 90; i += 1) look.update(1 / 60);
     expect(Math.abs(look.getPose().headY)).toBeLessThan(0.02);
+    expect(Math.abs(look.getPose().headZ)).toBeLessThan(0.01);
   });
 });
 

@@ -1,4 +1,6 @@
 import type { ActionSlot, Emotion, Pack } from '@mahoro/protocol';
+import { damp } from '@mahoro/protocol';
+import { resolveExpressionWeight } from '../behavior/expression.js';
 import { CubismFramework, LogLevel } from '../vendor/cubism-framework/live2dcubismframework';
 import { CubismModelSettingJson } from '../vendor/cubism-framework/cubismmodelsettingjson';
 import { CubismUserModel } from '../vendor/cubism-framework/model/cubismusermodel';
@@ -138,6 +140,7 @@ export class Live2DModel {
   private talking = false;
   private performanceTime = 0;
   private moodWeight = 1;
+  private expressionAppliedWeight = 1;
   private lidDrop = 0;
   private tired = 0;
   private expressionBase = new Float32Array(0);
@@ -409,7 +412,8 @@ export class Live2DModel {
         new CustomUpdater(CubismUpdateOrder.CubismUpdateOrder_Expression, (model, dt) => {
           const count = model.getParameterCount();
           if (this.expressionBase.length !== count) this.expressionBase = new Float32Array(count);
-          const weight = this.previewWeight ?? this.moodWeight;
+          this.expressionAppliedWeight = damp(this.expressionAppliedWeight, this.moodWeight, 14, dt);
+          const weight = this.previewWeight ?? this.expressionAppliedWeight;
           if (weight < 1)
             for (let i = 0; i < count; i++)
               this.expressionBase[i] = model.getParameterValueByIndex(i);
@@ -689,7 +693,8 @@ export class Live2DModel {
     if (!name) return false;
     const motion = this.expressionCache.get(name);
     if (!motion) return false;
-    motion.setFadeInTime(0.12 + (1 - intensity) * 0.35);
+    this.moodWeight = resolveExpressionWeight(emotion, intensity);
+    motion.setFadeInTime(0.12 + (1 - this.moodWeight) * 0.35);
     manager.startMotion(motion, false);
     this.expressionAge = 0;
     this.currentEmotion = emotion;

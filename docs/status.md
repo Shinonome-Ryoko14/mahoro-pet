@@ -26,14 +26,14 @@ is system memory, not a measurement of VRAM.
 - The behavior tests use injected timestamps for sleep, wake and night mode. The samples
   above do not cover 24-hour stability, mixed-DPI displays or live cloud providers.
 
-## Historical status — 2026-10-28
+## Historical status through 2026-11-12
 
 ## Verified
 
 | Area             | Evidence                                                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript build | `pnpm typecheck` — 6 packages, clean                                                                                                                 |
-| TypeScript tests | 27 Vitest tests (protocol 9, model-tools 8 incl. real models, pet-core 10)                                                                           |
+| TypeScript tests | 42 Vitest tests (protocol 9, model-tools 8, pet-core 17, web 8)                                                                                      |
 | Python tests     | 12 pytest tests (control parser, chunking, RAG, API, memory)                                                                                         |
 | Python static    | `ruff check` clean; `mypy --strict` clean (18 files)                                                                                                 |
 | Lint / format    | ESLint clean; Prettier check clean                                                                                                                   |
@@ -42,7 +42,7 @@ is system memory, not a measurement of VRAM.
 | AI integration   | Mock provider: SSE `meta`/`delta`/`done`; reply “主人，欢迎回来。今天也一起加油吧。”; RAG returns Chinese chunks; CORS works from the preview origin |
 | Production web   | built `apps/web/dist` served over HTTP; full smoke + chat passes                                                                                     |
 | Electron package | `electron-builder --linux dir` succeeds: `app.asar` 7.8 MB + `resources/characters` 29 MB                                                            |
-| Repo             | 9 conventional commits, 207 tracked files, assets/data/venv/builds ignored                                                                           |
+| Repo             | 17 conventional commits, 210+ tracked files, assets/data/venv/builds ignored                                                                         |
 
 Screenshots (not committed because they contain the local models): `test-results/screenshots/`
 (idle, follow, tap, chat, winter, child).
@@ -99,11 +99,30 @@ pnpm dev:desktop      # Electron + Vite (desktop session only)
 - Full-body actions such as crouching or sitting on a chair are **phase 2**: they require new
   authored Cubism motions/art, not code-only parameter animation.
 
+## 2026-11-12 phase 2 code-only pass
+
+- Window scale persists in both shells (localStorage + Electron `settings.json`). Restoring the
+  saved value updates the internal applied-scale ref first, so startup does not send a redundant
+  `window.setSize` and the slider no longer disagrees with the window.
+- The selected skin is stored per character (`mahoro.skin.<characterId>`) and migrates the previous
+  global `mahoro.skin` key.
+- Expression intensity now blends the expression parameters: the runtime snapshots the touched
+  parameters before the expression updater and blends the result back by a smoothed weight. The
+  `neutral` expression always uses full weight so reactions clear completely.
+- Sleep slows breathing to roughly a 7.4 s cycle, reduces idle sway, and uses the full `sleepy`
+  expression. Waking returns quietly to `neutral` instead of forcing a surprised face.
+- Tests added: web preference parsing/persistence (8), expression weight mapping (4), sleep/wake
+  look and behavior assertions (pet-core now 17 tests).
+- The desktop toolbar/skin UI is unchanged; `pnpm test:ui:mock` still requires a running
+  `pnpm dev` preview.
+
 ## Known limitations
 
 - The default hash embedding is offline-friendly but semantically weak; use a real embedding
   provider or `bge-m3` for better recall.
-- Expression `intensity` currently changes fade time, not blend weight.
+- Expression intensity is applied as a post-process blend of the expression's final parameter
+  values. The supplied models use Add/Multiply expressions, so this is smooth and intentional but
+  not a mathematically exact per-blend-mode weight.
 - `child_casual_spring` only has idle motions, so tap/drag slots degrade to idle.
 - The three models use lossy WebP textures and no `HitAreas`/`Pose`; pack boxes are used for taps.
 - The desktop shell opens with the chat panel hidden; the top-bar 💬 button toggles it.

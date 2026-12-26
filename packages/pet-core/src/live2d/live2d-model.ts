@@ -28,6 +28,7 @@ import type { CubismIdHandle } from '../vendor/cubism-framework/id/cubismid';
 import type { ICubismModelSetting } from '../vendor/cubism-framework/icubismmodelsetting';
 import type { LookPose } from '../behavior/look-controller';
 import type { BehaviorState } from '../behavior/machine';
+import { attachWardrobe } from './wardrobe.js';
 
 export const MOTION_PRIORITY = { idle: 1, normal: 2, force: 3 } as const;
 
@@ -172,6 +173,7 @@ export class Live2DModel {
   private shaderReadyAt = 0;
 
   private userModel: CubismUserModel;
+  private wardrobe: ReturnType<typeof attachWardrobe>;
   private modelMatrix: ReturnType<CubismUserModel['getModelMatrix']> | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -277,7 +279,8 @@ export class Live2DModel {
 
     progress('reading textures', 0.65);
     this.createRenderer();
-    await this.loadTextures();
+    const layers: unknown = JSON.parse(new TextDecoder().decode(settingBuffer)).MahoroLayers;
+    await this.loadTextures(layers);
     this.signal.throwIfAborted();
 
     progress('loading motions', 0.85);
@@ -455,7 +458,7 @@ export class Live2DModel {
     renderer.setIsPremultipliedAlpha(true);
   }
 
-  private async loadTextures(): Promise<void> {
+  private async loadTextures(layers: unknown): Promise<void> {
     const setting = this.setting;
     if (!setting) return;
     const renderer = this.userModel.getRenderer();
@@ -500,13 +503,16 @@ export class Live2DModel {
       }),
     );
     this.signal.throwIfAborted();
+    const bound = new Set<number>();
     for (const result of textures) {
       if (result.status === 'fulfilled' && result.value) {
+        bound.add(result.value.index);
         renderer.bindTexture(result.value.index, result.value.texture);
       } else if (result.status === 'rejected') {
         this.report.warnings.push(`texture failed to load: ${String(result.reason)}`);
       }
     }
+    this.wardrobe = attachWardrobe(this.userModel.getModel(), renderer, layers, bound);
     this.userModel.getRenderer().loadShaders(this.shaderPath ?? '/shaders/');
   }
 
@@ -749,6 +755,7 @@ export class Live2DModel {
     }
     for (const [index, value] of this.overrides) model.setParameterValueByIndex(index, value);
     model.update();
+    this.wardrobe?.update(dt);
   }
 
   draw(): void {
@@ -828,6 +835,8 @@ export class Live2DModel {
     if (this.signal.aborted) return;
     this.lifetime.abort();
     this.loaded = false;
+    this.wardrobe?.release();
+    this.wardrobe = undefined;
     this.scheduler?.release();
     this.scheduler = null;
     for (const motion of this.motionCache.values()) ACubismMotionClass.delete(motion);

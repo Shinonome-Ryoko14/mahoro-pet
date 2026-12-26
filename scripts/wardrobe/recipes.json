@@ -1,0 +1,56 @@
+[
+  {
+    "base": "casual_spring",
+    "id": "daisy_maid",
+    "count": 353,
+    "firstMesh": "ArtMesh818",
+    "displayName": "Mahoro - 雏菊女仆",
+    "textures": ["dress0", "dress1", "apron", "crown"],
+    "layers": [
+      {
+        "after": "ArtMesh45",
+        "texture": 2,
+        "left": ["ArtMesh1", 1],
+        "right": ["ArtMesh58", 1],
+        "center": ["ArtMesh64", 41],
+        "width": 1.6129032258064515,
+        "height": 2.6881720430107525,
+        "pivot": 0.082,
+        "parallax": 0.82,
+        "cloth": true
+      },
+      {
+        "after": "ArtMesh21",
+        "texture": 3,
+        "left": ["ArtMesh869", 17],
+        "right": ["ArtMesh869", 8],
+        "center": ["ArtMesh869", 54],
+        "width": 1.1891891891891893,
+        "height": 0.7135135135135136,
+        "pivot": 0.8863636363636364,
+        "parallax": 0.58
+      }
+    ]
+  },
+  {
+    "base": "child_casual_spring",
+    "id": "strawberry_knit",
+    "count": 377,
+    "firstMesh": "ArtMesh84",
+    "displayName": "Mahoro - 草莓小毛衣",
+    "textures": ["knit0", "knit1", "clip"],
+    "layers": [
+      {
+        "after": "ArtMesh26",
+        "texture": 2,
+        "left": ["ArtMesh26", 0],
+        "right": ["ArtMesh26", 7],
+        "center": ["ArtMesh26", 4],
+        "width": 1.65,
+        "height": 1.46,
+        "pivot": 0.56,
+        "parallax": 0
+      }
+    ]
+  }
+]

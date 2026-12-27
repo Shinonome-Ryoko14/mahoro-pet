@@ -7,7 +7,8 @@ import { CubismUserModel } from '../vendor/cubism-framework/model/cubismusermode
 import type { CubismModel } from '../vendor/cubism-framework/model/cubismmodel';
 import { CubismMatrix44 } from '../vendor/cubism-framework/math/cubismmatrix44';
 import { CubismEyeBlink } from '../vendor/cubism-framework/effect/cubismeyeblink';
-import { eyelid, idleChoices, mouthEnvelope } from '../behavior/face';
+import { profiles, touchRegion, type Touch } from '../behavior/profiles.js';
+import { eyelid, idleChoices, mouthEnvelope, Variation } from '../behavior/face';
 import { CubismExpressionUpdater } from '../vendor/cubism-framework/motion/cubismexpressionupdater';
 import { CubismPhysicsUpdater } from '../vendor/cubism-framework/motion/cubismphysicsupdater';
 import { CubismPoseUpdater } from '../vendor/cubism-framework/motion/cubismposeupdater';
@@ -137,6 +138,9 @@ export class Live2DModel {
   private expressionAge = 0;
   private topSampleAt = -Infinity;
   private headTop: number | null = null;
+  private foot = 1;
+  private readonly clips = new Variation();
+  private readonly faces = new Variation();
   private readonly restMouth = new Map<number, number>();
   private talking = false;
   private performanceTime = 0;
@@ -388,7 +392,10 @@ export class Live2DModel {
     if (setting.getEyeBlinkParameterCount() === 0) return;
     const eyeBlink = CubismEyeBlink.create(setting);
     if (eyeBlink) {
-      eyeBlink.setBlinkingSetting(0.09, 0.06, 0.16);
+      const [interval, closing, closed, opening] =
+        profiles[this.pack?.behaviorProfile ?? 'adult'].blink;
+      eyeBlink.setBlinkingInterval(interval);
+      eyeBlink.setBlinkingSetting(closing, closed, opening);
       this.blink = eyeBlink;
     }
     for (let i = 0; i < setting.getEyeBlinkParameterCount(); i += 1) {
@@ -415,7 +422,12 @@ export class Live2DModel {
         new CustomUpdater(CubismUpdateOrder.CubismUpdateOrder_Expression, (model, dt) => {
           const count = model.getParameterCount();
           if (this.expressionBase.length !== count) this.expressionBase = new Float32Array(count);
-          this.expressionAppliedWeight = damp(this.expressionAppliedWeight, this.moodWeight, 14, dt);
+          this.expressionAppliedWeight = damp(
+            this.expressionAppliedWeight,
+            this.moodWeight,
+            14,
+            dt,
+          );
           const weight = this.previewWeight ?? this.expressionAppliedWeight;
           if (weight < 1)
             for (let i = 0; i < count; i++)
@@ -603,7 +615,7 @@ export class Live2DModel {
     const numericPriority = MOTION_PRIORITY[priority];
     if (numericPriority < this.currentPriority && priority !== 'force') return false;
 
-    const group = groups[Math.floor(Math.random() * groups.length)];
+    const group = this.clips.pick(groups);
     if (!group) return false;
     return this.startGroup(group, slot, numericPriority);
   }
@@ -695,7 +707,7 @@ export class Live2DModel {
     if (this.previewWeight !== null) return false;
     const names = pack.expressions[emotion] ?? pack.expressions.neutral ?? [];
     if (names.length === 0) return false;
-    const name = names[Math.floor(Math.random() * names.length)];
+    const name = this.faces.pick(names);
     if (!name) return false;
     const motion = this.expressionCache.get(name);
     if (!motion) return false;
@@ -779,14 +791,19 @@ export class Live2DModel {
     // Use the same projection as the draw call. No GPU pixel readback.
     if (this.performanceTime - this.topSampleAt >= 0.12) {
       this.topSampleAt = this.performanceTime;
-      let high = -Infinity;
+      let high = -Infinity,
+        low = Infinity;
       for (let i = 0; i < model.getDrawableCount(); i++) {
         if (!model.getDrawableDynamicFlagIsVisible(i) || model.getDrawableOpacity(i) < 0.15)
           continue;
         const vertices = model.getDrawableVertices(i);
-        for (let j = 1; j < vertices.length; j += 2) high = Math.max(high, vertices[j]!);
+        for (let j = 1; j < vertices.length; j += 2) {
+          high = Math.max(high, vertices[j]!);
+          low = Math.min(low, vertices[j]!);
+        }
       }
       if (Number.isFinite(high)) {
+        this.foot = (1 - projection.transformY(low)) / 2;
         const top = Math.max(0, Math.min(0.9, (1 - projection.transformY(high)) / 2));
         if (this.headTop === null || Math.abs(top - this.headTop) > 0.003) this.headTop = top;
       }
@@ -810,9 +827,18 @@ export class Live2DModel {
   }
 
   /** Normalized hit test using the pack's rectangles, with a head/body fallback. */
-  hitTest(normalizedX: number, normalizedY: number): 'head' | 'body' | null {
+  hitTest(normalizedX: number, normalizedY: number): Touch | null {
     const pack = this.pack;
     if (!pack) return null;
+    if (pack.behaviorProfile && this.headTop !== null) {
+      return touchRegion(
+        ((normalizedX - 0.5) * this.canvas.width) / this.canvas.height,
+        normalizedY,
+        this.headTop,
+        this.foot,
+        pack.behaviorProfile,
+      );
+    }
     for (const area of pack.hitAreas) {
       const [x, y, w, h] = area.rect;
       if (normalizedX >= x && normalizedX <= x + w && normalizedY >= y && normalizedY <= y + h) {
@@ -888,7 +914,7 @@ export class Live2DModel {
       const pool = useAmbient ? this.pack.ambientMotions : idleGroups;
       // Avoid a fixed C/L/R cycle and immediate repetitions.
       const choices = idleChoices(pool, this.currentMotionGroup);
-      const group = choices[Math.floor(Math.random() * choices.length)];
+      const group = this.clips.pick(choices);
       if (!group) return;
       const motion = await this.ensureMotionGroup(group);
       this.signal.throwIfAborted();
@@ -994,6 +1020,7 @@ export class Live2DModel {
       orders,
       lookCalls: this.lookCalls,
       headTop: this.headTop,
+      form: this.pack?.behaviorProfile ?? 'adult',
       idleStarts: this.idleStarts,
       overlapCount: this.overlapCount,
       moodWeight: this.previewWeight ?? this.moodWeight,

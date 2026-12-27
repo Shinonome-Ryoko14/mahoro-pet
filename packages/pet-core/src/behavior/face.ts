@@ -20,3 +20,16 @@ export function idleChoices(pool: string[], current: string | null) {
   const other = pool.filter((name) => name !== current);
   return other.length ? other : pool;
 }
+
+// Keep the three most recent selections, falling back to the oldest for small pools.
+export class Variation {
+  private recent: string[] = [];
+  pick(choices: string[], random = Math.random) {
+    const fresh = choices.filter((id) => !this.recent.includes(id));
+    const value = fresh.length
+      ? fresh[Math.floor(random() * fresh.length)]
+      : this.recent.find((id) => choices.includes(id));
+    if (value) this.recent = [...this.recent.filter((id) => id !== value), value].slice(-3);
+    return value;
+  }
+}

@@ -201,6 +201,22 @@ try {
   await page.waitForFunction(() => window.__mahoroDebug?.()?.state === 'react', null, {
     timeout: 3000,
   });
+  const seconds = Number(process.env.MAHORO_BENCH_SECONDS || 0);
+  if (seconds > 0) {
+    // Leave the final outfit loaded through long quiet periods and sample native memory.
+    const start = Date.now();
+    const end = start + 1000 * seconds;
+    while (Date.now() < end) {
+      await page.waitForTimeout(Math.min(30000, Math.max(0, end - Date.now())));
+      const before = (await snapshot()).model.lookCalls;
+      await sample('elapsed ' + Math.round((Date.now() - start) / 1000) + 's');
+      const debug = await snapshot();
+      assert.ok(debug.model.loaded && debug.model.lookCalls > before, 'animation stalled');
+      assert.ok(Number.isFinite(debug.model.headTop), 'invalid model projection');
+      assert.equal(await page.locator('.pet-canvas').count(), 1);
+      assert.deepEqual(errors, []);
+    }
+  }
   if (process.env.MAHORO_BENCH_IDLE) {
     await page.waitForTimeout(Number(process.env.MAHORO_BENCH_IDLE) * 1000);
     await sample('quiet');

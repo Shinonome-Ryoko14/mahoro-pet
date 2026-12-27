@@ -26,6 +26,18 @@ is system memory, not a measurement of VRAM.
 - The behavior tests use injected timestamps for sleep, wake and night mode. The samples
   above do not cover 24-hour stability, mixed-DPI displays or live cloud providers.
 
+## Phase 2.5 checks
+
+- `pnpm test` simulates a day at 100 ms intervals for each behavior profile. The
+  simulation exercises sleep, wake, speech, touch and gaze. It does not load WebGL.
+- After building the desktop app, `node scripts/wardrobe/verify.mjs` checks real
+  profile selection, model loading and head taps across the six wardrobe variants.
+- For an extended desktop check, set `MAHORO_BENCH_SWITCHES=42` and
+  `MAHORO_BENCH_SECONDS=310` in the environment before running `pnpm test:desktop`.
+  The seconds apply after the switch test. The benchmark samples the renderer
+  about every 30 seconds and checks that frames advance on a single canvas.
+  A full day of desktop rendering would require 86400 seconds with the machine awake.
+
 ## Historical status through 2026-11-12
 
 ## Verified

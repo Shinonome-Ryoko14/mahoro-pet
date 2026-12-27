@@ -6,13 +6,7 @@ export function bake(d, atlas, sheet, save) {
     skirt = textile(sheet, 'skirt'),
     socks = textile(sheet, 'socks');
   save('clip', textile(sheet, 'clip'));
-  const hide = [
-    169, 170, 171, 172, 174, 175, 177, 179, 181, 182, 185, 186, 190, 191, 199, 205, 343, 344, 345,
-    196, 211, 215, 203,
-  ];
-  const cuff = [197, 204, 208, 209, 212, 213, 216, 217],
-    arm = [194, 195, 198, 201, 202, 207, 210, 214];
-  const body = [176, 178, 180, 183, 184, 187, 193];
+  const { hide, cuff, arm, body } = childMeshes;
   project(d, atlas, sheet, save, 'knit', (i) => {
     const hidden = hide.includes(i),
       sleeve = arm.includes(i),
@@ -62,3 +56,12 @@ export function bake(d, atlas, sheet, save) {
     };
   });
 }
+
+const hide = [
+  169, 170, 171, 172, 174, 175, 177, 179, 181, 182, 185, 186, 190, 191, 199, 205, 343, 344, 345,
+  196, 211, 215, 203,
+];
+const cuff = [197, 204, 208, 209, 212, 213, 216, 217],
+  arm = [194, 195, 198, 201, 202, 207, 210, 214];
+const body = [176, 178, 180, 183, 184, 187, 193];
+export const childMeshes = { hide, cuff, arm, body };

@@ -32,6 +32,12 @@ To use a real LLM, copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` (or 
 `MAHORO_LLM_PROVIDER=ollama`). Without a key the service runs in deterministic mock mode, so the UI
 and streaming pipeline can be developed offline.
 
+## Local wardrobe
+
+After importing both spring models, run `node scripts/wardrobe/build.mjs` to add six
+local variants. Rebuild the desktop app after generating the outfits. See the
+[wardrobe guide](scripts/wardrobe/README.md) for verification and asset requirements.
+
 ## Desktop controls
 
 Open Settings → 打开动作实验室 to play a motion group, select a face, adjust its

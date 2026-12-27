@@ -1,4 +1,5 @@
 /* global Live2DCubismCore, document, window, Image, URL, fetch */
+import { sew } from './seasonal.js';
 import { bake as maid } from './daisy.js';
 import { bake as knit } from './strawberry.js';
 
@@ -31,7 +32,7 @@ window.render = async ({ id, base, count, firstMesh }) => {
       }),
     );
     const images = {};
-    const bake = { daisy_maid: maid, strawberry_knit: knit }[id];
+    const bake = { daisy_maid: maid, strawberry_knit: knit }[id] ?? sew(id);
     bake(d, atlas, sheet, (name, canvas) => {
       images[name] = canvas.toDataURL().split(',')[1];
     });

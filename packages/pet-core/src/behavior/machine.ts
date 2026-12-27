@@ -1,10 +1,11 @@
+import { profiles, type Form, type Touch } from './profiles.js';
 import { resolveExpressionWeight } from './expression.js';
 import type { ActionSlot, Emotion, Gesture } from '@mahoro/protocol';
 
 export type BehaviorState = 'idle' | 'follow' | 'react' | 'drag' | 'talk' | 'sleep';
 
 export type PetEvent =
-  | { type: 'tap'; area: 'head' | 'body' }
+  | { type: 'tap'; area: Touch }
   | { type: 'dragStart' }
   | { type: 'dragMove' }
   | { type: 'dragEnd' }
@@ -34,6 +35,8 @@ export interface BehaviorInput {
 export interface BehaviorOutput {
   state: BehaviorState;
   following: boolean;
+  tilt: number;
+  nod: number;
   expressionWeight: number;
   drowsiness: number;
   glance: { x: number; y: number } | null;
@@ -66,6 +69,8 @@ export const DEFAULT_BEHAVIOR_CONFIG: BehaviorConfig = {
   actionCooldownMs: {
     tap_head: 1500,
     tap_body: 1500,
+    wave: 1250,
+    nod: 1000,
     drag: 800,
     sleep: 60_000,
     wake: 4000,
@@ -114,6 +119,11 @@ export class BehaviorMachine {
   private lastPointer: { x: number; y: number } | null = null;
   private gestureUntil = 0;
   private tapCount = 0;
+  private readonly profile: typeof profiles.adult;
+  private tone: Emotion = 'neutral';
+  private toneAt = -Infinity;
+  private activeEmotion: Emotion = 'neutral';
+  private holdMs = 2600;
   private lastTap = -Infinity;
   private lastArea = '';
   private expressionWeight = 1;
@@ -123,10 +133,19 @@ export class BehaviorMachine {
   private expressionResetAt = Infinity;
 
   constructor(
-    options: { config?: Partial<BehaviorConfig>; random?: RandomSource; now?: number } = {},
+    options: {
+      form?: Form;
+      config?: Partial<BehaviorConfig>;
+      random?: RandomSource;
+      now?: number;
+    } = {},
   ) {
+    this.profile = profiles[options.form ?? 'adult'];
+    this.holdMs = this.profile.afterTalkMs;
     this.config = {
       ...DEFAULT_BEHAVIOR_CONFIG,
+      sleepAfterMs: this.profile.sleepMs,
+      reactDurationMs: this.profile.responseMs,
       ...options.config,
       actionCooldownMs: {
         ...DEFAULT_BEHAVIOR_CONFIG.actionCooldownMs,
@@ -164,12 +183,14 @@ export class BehaviorMachine {
         case 'tap': {
           activity = true;
           this.wake(now, commands);
-          this.playAction(event.area === 'head' ? 'tap_head' : 'tap_body', 'force', now, commands);
+          const slot = { head: 'tap_head', cheek: 'nod', hand: 'wave', body: 'tap_body' } as const;
+          this.playAction(slot[event.area], 'force', now, commands);
           this.tapCount =
             event.area === this.lastArea && now - this.lastTap < 3500 ? this.tapCount + 1 : 1;
           this.lastTap = now;
           this.lastArea = event.area;
-          const first = event.area === 'head' ? this.pickHeadEmotion() : this.pickBodyEmotion();
+          const options = this.profile.touch[event.area];
+          const first = options[Math.floor(this.random() * options.length)] ?? 'happy';
           this.emitExpression(
             this.tapCount >= 4
               ? 'upset'
@@ -182,7 +203,7 @@ export class BehaviorMachine {
             commands,
           );
           this.reactUntil = now + this.config.reactDurationMs;
-          this.expressionResetAt = this.reactUntil + 700;
+          this.expressionResetAt = this.reactUntil + this.profile.recoveryMs * 0.8;
           break;
         }
         case 'dragStart': {
@@ -219,7 +240,7 @@ export class BehaviorMachine {
           if (!this.speaking) break;
           activity = true;
           this.speaking = false;
-          if (Number.isFinite(this.expressionResetAt)) this.expressionResetAt = now + 2600;
+          if (Number.isFinite(this.expressionResetAt)) this.expressionResetAt = now + this.holdMs;
           break;
         }
         case 'activity': {
@@ -235,12 +256,34 @@ export class BehaviorMachine {
         case 'control': {
           activity = true;
           this.wake(now, commands);
-          this.emitExpression(
-            event.emotion,
-            event.intensity * this.config.intensityScale,
-            commands,
-          );
-          this.expressionResetAt = now + 4000;
+          // A quiet follow-up carries a little of the previous turn's tone.
+          // Explicit changes always win, even when the preceding emotion is strong.
+          const age = now - this.toneAt;
+          const carry =
+            event.emotion === 'neutral' &&
+            age < 45000 &&
+            ['happy', 'shy', 'thinking', 'sad', 'love'].includes(this.tone);
+          const emotion = carry ? this.tone : event.emotion;
+          const strength = carry
+            ? 0.38 * (1 - age / 45000)
+            : event.intensity * this.config.intensityScale;
+          if (!carry) {
+            this.tone = emotion;
+            this.toneAt = now;
+          }
+          if (emotion !== this.activeEmotion || this.expressionResetAt <= now)
+            this.emitExpression(emotion, strength, commands);
+          else this.expressionWeight = resolveExpressionWeight(emotion, strength);
+          this.holdMs =
+            this.profile.afterTalkMs *
+            (carry
+              ? 0.65
+              : ['surprised', 'panic'].includes(emotion)
+                ? 0.7
+                : ['sad', 'thinking'].includes(emotion)
+                  ? 1.25
+                  : 1);
+          this.expressionResetAt = now + this.holdMs + 1400;
           const slot = GESTURE_TO_SLOT[event.gesture];
           if (slot) {
             this.gestureUntil = now + 2200;
@@ -258,7 +301,7 @@ export class BehaviorMachine {
         Math.abs(input.pointer.y - this.lastPointer.y) > 0.005;
       if (moved) {
         activity = true;
-        this.followUntil = now + 1200;
+        this.followUntil = now + this.profile.followMs;
         this.lastPointer = { ...input.pointer };
       }
     } else {
@@ -300,7 +343,7 @@ export class BehaviorMachine {
       if (now >= this.nextIdleAt) {
         this.nextIdleAt = now + this.randomIdleDelay() * (night ? 1.55 : 1);
         this.glance = {
-          x: (this.random() - 0.5) * 0.85,
+          x: (this.random() - 0.5) * this.profile.glanceRange,
           y: night ? -0.28 : this.random() * 0.45 - 0.2,
         };
         this.glanceUntil = now + 700 + this.random() * 1400;
@@ -316,11 +359,18 @@ export class BehaviorMachine {
     // Fade expressions toward the motion's base pose before returning to neutral.
     const decay = this.speaking
       ? 1
-      : Math.min(1, Math.max(0, (this.expressionResetAt - now) / 850));
+      : Math.min(1, Math.max(0, (this.expressionResetAt - now) / this.profile.recoveryMs));
     const quiet = (now - this.lastActivityAt) / sleepDelay;
     this.mouthOpen *= Math.pow(0.92, input.dtSeconds * 60);
 
+    const phase = Math.min(1, (now - this.lastTap) / Math.max(1, this.config.reactDurationMs));
+    const arc = this.state === 'react' && phase < 1 ? Math.sin(Math.PI * phase) ** 2 : 0;
+    const amplitude = this.profile === profiles.child ? 0.22 : 0.14;
     return {
+      tilt:
+        arc * amplitude * (this.lastArea === 'cheek' ? -1 : this.lastArea === 'head' ? 0.55 : 0),
+      nod:
+        arc * amplitude * (this.lastArea === 'hand' ? 0.8 : this.lastArea === 'body' ? -0.65 : 0),
       state: this.state,
       following: this.following && this.state !== 'sleep',
       commands,
@@ -382,22 +432,13 @@ export class BehaviorMachine {
   }
 
   private emitExpression(emotion: Emotion, intensity: number, commands: BehaviorCommand[]): void {
+    this.activeEmotion = emotion;
     this.expressionWeight = resolveExpressionWeight(emotion, intensity);
     commands.push({
       type: 'expression',
       emotion,
       intensity: Math.max(0, Math.min(1, intensity)),
     });
-  }
-
-  private pickHeadEmotion(): Emotion {
-    const options: Emotion[] = ['surprised', 'shy', 'happy'];
-    return options[Math.floor(this.random() * options.length)] ?? 'surprised';
-  }
-
-  private pickBodyEmotion(): Emotion {
-    const options: Emotion[] = ['happy', 'angry', 'surprised'];
-    return options[Math.floor(this.random() * options.length)] ?? 'happy';
   }
 
   private pickAmbientEmotion(): Emotion {
@@ -407,6 +448,9 @@ export class BehaviorMachine {
 
   private randomIdleDelay(): number {
     const { idleMinDelayMs, idleMaxDelayMs } = this.config;
-    return idleMinDelayMs + this.random() * Math.max(0, idleMaxDelayMs - idleMinDelayMs);
+    return (
+      this.profile.idleDelay *
+      (idleMinDelayMs + this.random() * Math.max(0, idleMaxDelayMs - idleMinDelayMs))
+    );
   }
 }

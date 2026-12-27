@@ -1,4 +1,5 @@
 import type { ActionSlot, Emotion, Gesture, Pack } from '@mahoro/protocol';
+import { profiles } from './behavior/profiles.js';
 import {
   BehaviorMachine,
   type BehaviorCommand,
@@ -59,7 +60,10 @@ export class PetController {
     this.options = options;
     this.pack = options.pack;
     this.model = new Live2DModel(options.canvas);
+    const form = this.pack.behaviorProfile ?? 'adult';
+    const profile = profiles[form];
     this.machine = new BehaviorMachine({
+      form,
       now: performance.now(),
       random: options.random,
       config: {
@@ -68,7 +72,7 @@ export class PetController {
         idleExpressionChance: this.pack.idle.expressionChance,
       },
     });
-    this.look = new LookController();
+    this.look = new LookController({ lambda: profile.gaze, breathRate: profile.breath });
   }
 
   async load(): Promise<Live2DLoadReport> {
@@ -215,6 +219,8 @@ export class PetController {
     this.look.update(dtSeconds);
     this.model.setMood(output.expressionWeight, output.drowsiness, output.state === 'talk');
     this.lookPose = this.look.getPose();
+    this.lookPose.headZ += output.tilt;
+    this.lookPose.headY += output.nod;
     this.model.setLook(this.lookPose);
     this.model.setMouthOpen(Math.max(output.mouthOpen, this.externalMouth));
     this.execute(output.commands);

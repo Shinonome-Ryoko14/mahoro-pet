@@ -135,6 +135,7 @@ export const PackSchema = z
     displayName: NonEmptyString,
     /** Path to the `.model3.json`, relative to this pack file. */
     model: NonEmptyString,
+    behaviorProfile: z.enum(['adult', 'child']).optional(),
     renderer: z.literal('cubism5').default('cubism5'),
     canvas: CanvasSchema,
     scale: z.number().positive().default(1),

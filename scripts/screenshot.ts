@@ -80,15 +80,15 @@ async function main(): Promise<void> {
   await page.waitForSelector('.context-menu', { state: 'detached', timeout: 5_000 });
 
   // Wheel skin switching.
-  const activeBefore = await page.locator('.skin-picker button.active').innerText();
+  const activeBefore = await page.locator('.skin-picker select').inputValue();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
   await page.mouse.wheel(0, 120);
   await page.waitForTimeout(800);
-  const activeAfter = await page.locator('.skin-picker button.active').innerText();
+  const activeAfter = await page.locator('.skin-picker select').inputValue();
   if (activeAfter === activeBefore) {
     throw new Error(`wheel did not switch skins (${activeBefore})`);
   }
-  await page.locator('.skin-picker button', { hasText: '春日私服' }).click();
+  await page.locator('.skin-picker select').selectOption('casual_spring');
   await page.waitForSelector('.pet-stage[data-ready="true"]', { timeout: 60_000 });
   await page.waitForTimeout(800);
 
@@ -118,9 +118,9 @@ async function main(): Promise<void> {
   }
 
   // Switch to the winter uniform skin and wait for the new model.
-  const skinButton = page.locator('.skin-picker button', { hasText: '冬季校服' });
+  const skinButton = page.locator('.skin-picker option[value=school_winter_hs_2nd]');
   if (await skinButton.count()) {
-    await skinButton.click();
+    await page.locator('.skin-picker select').selectOption('school_winter_hs_2nd');
     await page.waitForSelector('.pet-loading', { timeout: 15_000 }).catch(() => undefined);
     await page.waitForFunction(() => !document.querySelector('.pet-loading'), null, {
       timeout: 60_000,

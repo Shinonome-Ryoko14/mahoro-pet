@@ -163,11 +163,10 @@ button svg {
     inset 0 0 0 1px #ffffff94;
 }
 .icon-button:hover,
-.skin-picker button:hover {
+.skin-picker:hover {
   background: #e4f1e5;
 }
-.topbar .icon-button[aria-pressed='true'],
-.skin-picker button.active {
+.topbar .icon-button[aria-pressed='true'] {
   background: var(--green);
   color: #fff;
 }
@@ -180,11 +179,26 @@ button svg {
 .skin-picker svg {
   margin-right: 6px;
 }
-.skin-picker button {
-  border-radius: 20px;
+.skin-picker select {
+  color: inherit;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 5px 4px;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 600;
-  padding: 8px 15px;
+  max-width: 150px;
+}
+.is-electron .skin-picker {
+  position: static;
+  transform: none;
+  height: 42px;
+  padding: 4px 9px;
+  -webkit-app-region: no-drag;
+}
+.is-electron .skin-picker select {
+  max-width: clamp(78px, 100vw - 235px, 140px);
 }
 .layout {
   flex: 1;
@@ -731,9 +745,6 @@ button svg {
   .brand {
     font-size: 26px;
   }
-  .skin-picker button {
-    padding: 8px 10px;
-  }
   .ai-status {
     display: none;
   }
@@ -766,10 +777,6 @@ button svg {
     left: 50%;
     transform: translateX(-50%);
     white-space: nowrap;
-  }
-  .skin-picker button {
-    font-size: 13px;
-    padding: 6px 9px;
   }
   .app:not(.is-electron) .layout {
     grid-template-columns: 1fr;
@@ -862,7 +869,6 @@ html.electron #root,
 .is-electron .wallpaper,
 .is-electron .brand,
 .is-electron .hint,
-.is-electron .skin-picker,
 .is-electron .ai-status,
 .is-electron .pet-column:before {
   display: none;

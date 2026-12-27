@@ -19,6 +19,7 @@ export interface LookControllerOptions {
   deadzone?: number;
   /** Exponential smoothing rate; higher is snappier. */
   lambda?: number;
+  breathRate?: number;
   /** Enable the subtle idle sway. */
   sway?: boolean;
 }
@@ -43,7 +44,9 @@ export class LookController {
   private readonly lambda: number;
   private readonly sway: boolean;
 
+  private readonly breathRate: number;
   constructor(options: LookControllerOptions = {}) {
+    this.breathRate = options.breathRate ?? 1.35;
     this.deadzone = options.deadzone ?? 0.035;
     this.lambda = options.lambda ?? 9;
     this.sway = options.sway ?? true;
@@ -66,7 +69,7 @@ export class LookController {
     this.elapsed += dtSeconds;
     this.sleepFactor = damp(this.sleepFactor, this.sleeping ? 1 : 0, 4, dtSeconds);
     // Breathing slows gradually while asleep instead of jumping to a new phase.
-    this.breathPhase += dtSeconds * (1.35 - 0.5 * this.sleepFactor);
+    this.breathPhase += dtSeconds * (this.breathRate - (this.breathRate - 0.85) * this.sleepFactor);
     const target = this.sleeping ? null : this.pointer;
     this.droop = damp(this.droop, this.tired, this.sleeping ? 2.8 : 4, dtSeconds);
     const targetX = target ? applyDeadzone(target.x, this.deadzone) : 0;

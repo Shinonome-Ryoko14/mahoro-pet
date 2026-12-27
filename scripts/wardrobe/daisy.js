@@ -4,12 +4,7 @@ export function bake(d, atlas, sheet, save) {
   const swatch = textile(sheet);
   save('apron', textile(sheet, 'apron'));
   save('crown', textile(sheet, 'crown'));
-  const hide = [
-    45, 46, 96, 97, 98, 99, 100, 101, 102, 103, 104, 106, 107, 109, 110, 115, 116, 117, 118, 120,
-    121, 127, 128, 130, 131, 132, 151, 152, 153, 154,
-  ];
-  const sleeves = [114, 119, 123, 124, 125, 155, 156, 157, 160, 161];
-  const shirt = [94, 95, 105, 108, 111, 112, 113, 162, 163, 164, 165];
+  const { hide, sleeves, shirt } = adultMeshes;
   project(d, atlas, sheet, save, 'dress', (i) => {
     const hidden = hide.includes(i),
       sleeve = sleeves.includes(i),
@@ -64,3 +59,11 @@ export function bake(d, atlas, sheet, save) {
     };
   });
 }
+
+const hide = [
+  45, 46, 96, 97, 98, 99, 100, 101, 102, 103, 104, 106, 107, 109, 110, 115, 116, 117, 118, 120, 121,
+  127, 128, 130, 131, 132, 151, 152, 153, 154,
+];
+const sleeves = [114, 119, 123, 124, 125, 155, 156, 157, 160, 161];
+const shirt = [94, 95, 105, 108, 111, 112, 113, 162, 163, 164, 165];
+export const adultMeshes = { hide, sleeves, shirt };

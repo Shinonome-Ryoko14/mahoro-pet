@@ -43,6 +43,14 @@ export async function loadPack(
   const baseUrl = characterBaseUrl(character.id);
   const packUrl = new URL(skin.path, baseUrl).href;
   const pack = parsePack(await fetchJson(packUrl, signal));
+  // Legacy model exports predate behavior profiles.
+  if (character.id === 'mahoro') {
+    pack.behaviorProfile ??= ['child_casual_spring', 'strawberry_knit', 'child_maid'].includes(
+      skin.id,
+    )
+      ? 'child'
+      : 'adult';
+  }
   let capabilities: Capabilities | null = null;
   try {
     const capabilitiesUrl = new URL('capabilities.json', packUrl).href;

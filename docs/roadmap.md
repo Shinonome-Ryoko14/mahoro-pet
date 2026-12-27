@@ -42,6 +42,15 @@ Status as of **2026-10-28**. The project started from the outline in `docs/plan/
 - [x] Overlap idle motions, vary their order, weight expressions and fade reactions
 - [x] Preview loaded motion groups, expressions and parameter overrides in Settings → 动作实验室
 
+## Phase 2.5 — character behavior and wardrobe
+
+- [x] Adult and child presets for gaze, blinking, breathing, reaction timing and sleep
+- [x] Gradual reaction recovery, short-lived conversational tone and varied motion selection
+- [x] Head, cheek, hand and body interactions relative to visible model height
+- [x] Local yukata, kimono, sleepwear and child maid outfit recipes
+- [x] Simulated day for each profile and repeatable desktop soak checks
+- [ ] Full 24-hour desktop soak on actual hardware
+
 ## Additional assets and platform work
 
 > 2026-11-12: the code-only items (expression blending, persistence, sleep/wake) are done. The

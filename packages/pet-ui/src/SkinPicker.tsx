@@ -18,21 +18,20 @@ export interface SkinPickerProps {
 
 export function SkinPicker({ skins, activeSkinId, onChange, disabled = false }: SkinPickerProps) {
   return (
-    <div className="skin-picker" role="group" aria-label="换装">
+    <label className="skin-picker">
       <Icon name="coat" />
-      {skins.map((skin) => (
-        <button
-          key={skin.id}
-          type="button"
-          className={skin.id === activeSkinId ? 'active' : ''}
-          onClick={() => onChange(skin.id)}
-          disabled={disabled}
-          aria-pressed={skin.id === activeSkinId}
-          title={skin.displayName}
-        >
-          {outfitName(skin)}
-        </button>
-      ))}
-    </div>
+      <select
+        aria-label="换装"
+        disabled={disabled}
+        value={activeSkinId}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {skins.map((skin) => (
+          <option key={skin.id} value={skin.id}>
+            {outfitName(skin)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
